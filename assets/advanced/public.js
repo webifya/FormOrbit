@@ -237,30 +237,50 @@
     }
 
     function orderTotal(root, form) {
-        const products = Array.from(form.querySelectorAll('.webform-field-product input[type="radio"]'));
-        const prices = Array.from(form.querySelectorAll('.webform-field-price input[type="hidden"]'));
-        const additions = Array.from(form.querySelectorAll('.webform-field-product_option select,.webform-field-shipping select'));
-        const donations = Array.from(form.querySelectorAll('.webform-field-donation input[type="number"]'));
-        const quantities = Array.from(form.querySelectorAll('.webform-field-quantity input[type="number"]'));
-        if (!products.length && !prices.length && !additions.length && !donations.length) return;
+        // Mirrors the server (FormOrbit_Pro_Order): per scope — the form, a field
+        // group, or each repeater row — (prices + products + options) × quantities
+        // + shipping + donations. The server recalculates from saved prices.
+        const zeroDecimal = ['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'];
+        const kinds = ['product_option', 'shipping', 'donation', 'quantity', 'product', 'price'];
+        const kindOf = element => {
+            const holder = element.closest('.webform-container-child-field, .webform-field');
+            if (!holder) return '';
+            return kinds.find(kind => holder.classList.contains(`webform-field-${kind}`) || holder.classList.contains(`webform-container-child-${kind}`)) || '';
+        };
+        const controls = Array.from(form.querySelectorAll('input, select')).filter(element => kindOf(element));
+        if (!controls.some(element => kindOf(element) !== 'quantity')) return;
         const actions = Array.from(form.querySelectorAll('.webform-actions')).pop();
         if (!actions) return;
+        const currencySource = form.querySelector('[data-formorbit-total][data-currency]');
+        const currency = (currencySource && currencySource.dataset.currency) || form.dataset.currency || 'USD';
+        const decimals = zeroDecimal.includes(currency) ? 0 : 2;
         const total = document.createElement('div');
         total.className = 'webform-order-total';
-        total.innerHTML = '<span>Order total</span><strong>USD 0.00</strong>';
+        total.innerHTML = '<span>Order total</span><strong></strong>';
         actions.parentNode.insertBefore(total, actions);
+        const priceOf = value => { const parts = String(value || '').split('|'); return parts.length > 1 ? Number(parts[parts.length - 1]) || 0 : 0; };
         function update() {
-            let amount = prices.reduce((sum, input) => sum + (Number(input.value) || 0), 0);
-            products.filter(input => input.checked).forEach(input => {
-                const parts = input.value.split('|');
-                amount += Number(parts[parts.length - 1]) || 0;
+            const scopes = new Map();
+            Array.from(form.querySelectorAll('input, select')).forEach(element => {
+                const kind = kindOf(element);
+                if (!kind) return;
+                const field = element.closest('.webform-field');
+                if (field && (field.hidden || field.closest('[hidden]'))) return;
+                const scope = element.closest('.webform-repeater-row') || element.closest('.webform-pro-field-group') || form;
+                if (!scopes.has(scope)) scopes.set(scope, { items: 0, extras: 0, quantity: 1, hasItems: false });
+                const bucket = scopes.get(scope);
+                if (kind === 'quantity') { if (element.value !== '') bucket.quantity *= Math.max(1, Math.floor(Number(element.value) || 1)); return; }
+                if (kind === 'price') { if (element.type === 'hidden') { bucket.items += Number(element.value) || 0; bucket.hasItems = true; } return; }
+                if (kind === 'donation') { bucket.extras += Math.max(0, Number(element.value) || 0); return; }
+                if (element.type === 'radio' && !element.checked) return;
+                if (kind === 'shipping') bucket.extras += priceOf(element.value);
+                else { bucket.items += priceOf(element.value); bucket.hasItems = true; }
             });
-            additions.forEach(input => { const parts = input.value.split('|'); amount += Number(parts[parts.length - 1]) || 0; });
-            donations.forEach(input => { amount += Number(input.value) || 0; });
-            const quantity = quantities.reduce((value, input) => value * Math.max(1, Number(input.value) || 1), 1);
-            amount *= quantity;
-            total.querySelector('strong').textContent = `USD ${amount.toFixed(2)}`;
-            form.querySelectorAll('[data-formorbit-total]').forEach(field => { field.textContent = `${field.dataset.currency || 'USD'} ${amount.toFixed(2)}`; });
+            let amount = 0;
+            scopes.forEach(bucket => { amount += (bucket.hasItems ? bucket.items * bucket.quantity : 0) + bucket.extras; });
+            const label = `${currency} ${amount.toFixed(decimals)}`;
+            total.querySelector('strong').textContent = label;
+            form.querySelectorAll('[data-formorbit-total]').forEach(field => { field.textContent = label; });
             total.hidden = amount <= 0;
         }
         form.addEventListener('change', update);

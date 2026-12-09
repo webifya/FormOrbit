@@ -249,8 +249,8 @@ class FormOrbit_Fields {
         $premium = array(
             'pro-lead' => $this->template(__('Lead Qualification', 'formorbit'), __('Score and route qualified sales leads.', 'formorbit'), array($this->field('company', 'text', __('Company', 'formorbit'), true), $this->field('email', 'email', __('Business email', 'formorbit'), true), $this->field('budget', 'select', __('Budget', 'formorbit'), true, array('$1k–$5k', '$5k–$20k', '$20k+')))),
             'pro-booking' => $this->template(__('Appointment Booking', 'formorbit'), __('Collect appointment date, time, and details.', 'formorbit'), array($this->field('name', 'text', __('Name', 'formorbit'), true), $this->field('date', 'date', __('Date', 'formorbit'), true), $this->field('time', 'time', __('Time', 'formorbit'), true), $this->field('notes', 'textarea', __('Notes', 'formorbit')))),
-            'pro-donation' => $this->template(__('Donation Form', 'formorbit'), __('Donation amount and hosted payment handoff.', 'formorbit'), array($this->field('donor', 'text', __('Donor name', 'formorbit'), true), $this->field('amount', 'number', __('Donation amount', 'formorbit'), true), $this->field('message', 'textarea', __('Message', 'formorbit')))),
-            'pro-order' => $this->template(__('Product Order', 'formorbit'), __('Quantity, unit price, calculated total, and payment.', 'formorbit'), array($this->field('unit_price', 'number', __('Unit price', 'formorbit'), true), $this->field('quantity', 'number', __('Quantity', 'formorbit'), true), $this->field('total', 'calculation', __('Order total', 'formorbit'), false, array(), '{unit_price} * {quantity}'))),
+            'pro-donation' => $this->template(__('Donation Form', 'formorbit'), __('Donation amount and hosted payment handoff.', 'formorbit'), array($this->field('donor', 'text', __('Donor name', 'formorbit'), true), $this->field('amount', 'donation', __('Donation amount', 'formorbit'), true), $this->field('message', 'textarea', __('Message', 'formorbit')))),
+            'pro-order' => $this->template(__('Product Order', 'formorbit'), __('Product choice, quantity, order total, and payment.', 'formorbit'), array($this->field('product', 'product', __('Product', 'formorbit'), true, array('Standard item|25.00', 'Premium item|49.00')), $this->field('quantity', 'quantity', __('Quantity', 'formorbit'), true), $this->field('total', 'total', __('Order total', 'formorbit')))),
             'pro-invoice' => $this->template(__('Invoice Request', 'formorbit'), __('Billing details and calculated service totals.', 'formorbit'), array($this->field('client', 'text', __('Client', 'formorbit'), true), $this->field('rate', 'number', __('Hourly rate', 'formorbit'), true), $this->field('hours', 'number', __('Hours', 'formorbit'), true), $this->field('total', 'calculation', __('Total', 'formorbit'), false, array(), '{rate} * {hours}'))),
             'pro-onboarding' => $this->template(__('Client Onboarding', 'formorbit'), __('Structured client and project onboarding.', 'formorbit'), array($this->group_field('group', __('Client details', 'formorbit'), array($this->field('name', 'text', __('Name', 'formorbit'), true), $this->field('email', 'email', __('Email', 'formorbit'), true))), $this->field('goals', 'textarea', __('Primary goals', 'formorbit'), true))),
             'pro-project' => $this->template(__('Project Brief', 'formorbit'), __('Goals, audience, scope, budget, and assets.', 'formorbit'), array($this->field('project', 'text', __('Project name', 'formorbit'), true), $this->field('audience', 'textarea', __('Target audience', 'formorbit')), $this->field('scope', 'textarea', __('Scope', 'formorbit'), true), $this->field('assets', 'file', __('Project assets', 'formorbit')))),
@@ -344,10 +344,13 @@ class FormOrbit_Fields {
         } elseif (($clean['type'] ?? '') === 'appointment') {
             $clean['min_date'] = sanitize_text_field($raw['min_date'] ?? '');
             $clean['max_date'] = sanitize_text_field($raw['max_date'] ?? '');
+        } elseif (in_array($clean['type'] ?? '', array('product', 'product_option', 'shipping'), true)) {
+            $clean['currency_code'] = in_array(strtoupper($raw['currency_code'] ?? 'USD'), formorbit_form_currencies(), true) ? strtoupper($raw['currency_code'] ?? 'USD') : 'USD';
         } elseif (in_array($clean['type'] ?? '', array('price', 'total'), true)) {
             $clean['price_amount'] = max(0, floatval($raw['price_amount'] ?? 0));
-            $clean['currency_code'] = in_array(strtoupper($raw['currency_code'] ?? 'USD'), array('USD', 'EUR', 'GBP', 'CAD', 'AUD', 'BDT'), true) ? strtoupper($raw['currency_code'] ?? 'USD') : 'USD';
+            $clean['currency_code'] = in_array(strtoupper($raw['currency_code'] ?? 'USD'), formorbit_form_currencies(), true) ? strtoupper($raw['currency_code'] ?? 'USD') : 'USD';
         } elseif (in_array($clean['type'] ?? '', array('quantity', 'donation'), true)) {
+            if ($clean['type'] === 'donation') $clean['currency_code'] = in_array(strtoupper($raw['currency_code'] ?? 'USD'), formorbit_form_currencies(), true) ? strtoupper($raw['currency_code'] ?? 'USD') : 'USD';
             $clean['min'] = max(0, floatval($raw['min'] ?? ($clean['type'] === 'quantity' ? 1 : 0)));
             $clean['max'] = max($clean['min'], floatval($raw['max'] ?? 999999));
             $clean['step'] = max(0.01, floatval($raw['step'] ?? 1));
@@ -646,7 +649,17 @@ class FormOrbit_Fields {
             $container_error = $this->validate_container_value($posted[$field['id']] ?? array(), $field);
             if ($container_error) return $container_error;
         }
-        if (($field['type'] ?? '') === 'product' && $value && !in_array($value, (array) ($field['options'] ?? array()), true)) return __('Select a valid product.', 'formorbit');
+        $type = $field['type'] ?? '';
+        if (in_array($type, array('product', 'product_option', 'shipping'), true) && $value !== '' && $value !== array() && !formorbit_match_priced_option($value, $field['options'] ?? array())) {
+            return $type === 'product' ? __('Select a valid product.', 'formorbit') : __('Select a valid option.', 'formorbit');
+        }
+        if (in_array($type, array('quantity', 'donation'), true) && $value !== '' && $value !== array()) {
+            $minimum = $type === 'quantity' ? max(1, (float) ($field['min'] ?? 1)) : max(0, (float) ($field['min'] ?? 0));
+            $maximum = max($minimum, (float) ($field['max'] ?? 999999));
+            if (!is_numeric($value) || (float) $value < $minimum || (float) $value > $maximum || ($type === 'quantity' && floor((float) $value) != (float) $value)) {
+                return sprintf(__('Enter a value between %1$s and %2$s.', 'formorbit'), $minimum + 0, $maximum + 0);
+            }
+        }
         if (($field['type'] ?? '') === 'nps' && $value !== '' && (!is_numeric($value) || $value < 0 || $value > 10)) return __('Select a valid score.', 'formorbit');
         return $error;
     }
@@ -812,7 +825,7 @@ class FormOrbit_Fields {
                 'html' => wp_kses_post(substr((string) ($child['html'] ?? ''), 0, 50000)),
                 'rich_content' => wp_kses_post(substr((string) ($child['rich_content'] ?? ''), 0, 100000)),
                 'currency_symbol' => substr(sanitize_text_field($child['currency_symbol'] ?? '$'), 0, 5),
-                'currency_code' => in_array(strtoupper($child['currency_code'] ?? 'USD'), array('USD', 'EUR', 'GBP', 'CAD', 'AUD', 'BDT'), true) ? strtoupper($child['currency_code'] ?? 'USD') : 'USD',
+                'currency_code' => in_array(strtoupper($child['currency_code'] ?? 'USD'), formorbit_form_currencies(), true) ? strtoupper($child['currency_code'] ?? 'USD') : 'USD',
                 'price_amount' => max(0, floatval($child['price_amount'] ?? 0)),
                 'formula' => preg_replace('/[^a-zA-Z0-9_{}+\-*\/().,%^<>=!&|\s]/', '', $child['formula'] ?? ''),
             );
