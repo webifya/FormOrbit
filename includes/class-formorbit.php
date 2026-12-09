@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/formorbit-appearance.php';
+require_once __DIR__ . '/formorbit-format.php';
 
 defined('ABSPATH') || exit;
 

@@ -832,7 +832,7 @@ class FormOrbit_Fields {
         $required_label = $required ? ' <em>*</em>' : '';
         $placeholder = esc_attr($child['placeholder'] ?? '');
         $class = 'webform-container-child-field webform-container-child-' . sanitize_html_class($type);
-        $child_width = in_array((string) ($child['child_width'] ?? '100'), array('25', '33', '50', '66', '75', '100'), true) ? (string) $child['child_width'] : '100';
+        $child_width = in_array((string) ($child['child_width'] ?? '100'), array('25', '33', '50', '66', '75', '100'), true) ? (string) ($child['child_width'] ?? '100') : '100';
         $class .= ' webform-container-child-width-' . $child_width;
         if ($type === 'product') $class .= ' webform-field-product';
 

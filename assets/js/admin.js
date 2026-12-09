@@ -618,7 +618,10 @@
     $(document).on('click', '.webform-delete', function () {
         if (!window.confirm('Move this form to the trash?')) return;
         const row = $(this).closest('tr');
-        $.post(WebformAdmin.ajaxUrl, { action: 'formorbit_delete_form', nonce: WebformAdmin.nonce, form_id: $(this).data('id') }).done(function (response) { if (response.success) row.remove(); });
+        $.post(WebformAdmin.ajaxUrl, { action: 'formorbit_delete_form', nonce: WebformAdmin.nonce, form_id: $(this).data('id') }).done(function (response) {
+            if (response.success) { row.fadeOut(160, function () { row.remove(); }); return; }
+            window.alert((response.data && response.data.message) || 'The form could not be moved to the trash.');
+        }).fail(function (xhr) { window.alert((xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message) || 'The form could not be moved to the trash. Refresh the page and try again.'); });
     });
 
     $(document).on('click', '.webform-copy-shortcode', function () {

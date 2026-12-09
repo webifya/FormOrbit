@@ -88,7 +88,7 @@ class FormOrbit_Drafts {
         update_post_meta($entry_id, '_webform_draft_expires', time() + DAY_IN_SECONDS * $days);
         $current_url = esc_url_raw(wp_unslash($_POST['current_url'] ?? ''));
         $site_host = wp_parse_url(home_url('/'), PHP_URL_HOST);
-        if (!$current_url || !wp_http_validate_url($current_url) || wp_parse_url($current_url, PHP_URL_HOST) !== $site_host) $current_url = home_url('/');
+        if (!$current_url || !in_array(wp_parse_url($current_url, PHP_URL_SCHEME), array('http', 'https'), true) || wp_parse_url($current_url, PHP_URL_HOST) !== $site_host) $current_url = home_url('/');
         $resume_url = add_query_arg('webform_resume', rawurlencode($token), remove_query_arg('webform_resume', $current_url));
         if ($email) {
             wp_mail($email, sprintf(__('Resume your %s form', 'formorbit'), get_the_title($form_id)), sprintf(__("Your progress has been saved.\n\nResume here: %s\n\nThis link expires in %d days.", 'formorbit'), $resume_url, $days));

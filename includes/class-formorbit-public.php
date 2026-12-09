@@ -498,7 +498,7 @@ class Webform_Public {
         }
         if (!empty($settings['notification_email']) && is_email($settings['notification_email'])) {
             $lines = array();
-            foreach ($data as $item) $lines[] = $item['label'] . ': ' . (is_array($item['value']) ? implode(', ', $item['value']) : $item['value']);
+            foreach ($data as $item) $lines[] = $item['label'] . ': ' . formorbit_display_value($item['value']);
             wp_mail($settings['notification_email'], sprintf(__('New submission: %s', 'formorbit'), get_the_title($form_id)), implode("\n", $lines));
         }
         /**
@@ -520,7 +520,7 @@ class Webform_Public {
     }
 
     private function date_bounds($field) {
-        $rule = in_array($field['date_rule'] ?? 'any', array('any', 'future', 'past', 'custom'), true) ? $field['date_rule'] : 'any';
+        $rule = in_array($field['date_rule'] ?? 'any', array('any', 'future', 'past', 'custom'), true) ? ($field['date_rule'] ?? 'any') : 'any';
         $today = current_time('Y-m-d');
         if ($rule === 'future') return array($today, '');
         if ($rule === 'past') return array('', $today);

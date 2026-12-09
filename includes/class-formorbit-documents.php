@@ -18,7 +18,7 @@ class FormOrbit_Documents {
         if (is_string($file) && $file && file_exists($file)) return $file;
         $lines = array(get_the_title($form_id), 'Entry #' . absint($entry_id), gmdate('Y-m-d H:i:s') . ' UTC', '');
         foreach ($data as $item) {
-            $value = is_array($item['value'] ?? '') ? implode(', ', $item['value']) : ($item['value'] ?? '');
+            $value = formorbit_display_value($item['value'] ?? '');
             $lines[] = ($item['label'] ?? '') . ': ' . $value;
         }
         $content = "BT /F1 11 Tf 50 760 Td 14 TL\n";

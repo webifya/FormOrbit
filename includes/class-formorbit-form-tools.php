@@ -318,7 +318,7 @@ class FormOrbit_Form_Tools {
         $body_tokens = array('{form_name}' => esc_html($form_name), '{entry_id}' => (string) absint($entry_id));
         $rows = '';
         foreach ((array) $data as $field_id => $item) {
-            $value = is_array($item['value'] ?? '') ? implode(', ', $item['value']) : (string) ($item['value'] ?? '');
+            $value = formorbit_display_value($item['value'] ?? '');
             $label = sanitize_text_field($item['label'] ?? $field_id);
             $subject_tokens['{' . sanitize_key($field_id) . '}'] = wp_strip_all_tags($value);
             $body_tokens['{' . sanitize_key($field_id) . '}'] = esc_html($value);
@@ -338,7 +338,7 @@ class FormOrbit_Form_Tools {
 
     public function submission_messages($entry_id, $form_id, $data, $settings) {
         $tokens = array('{form_name}' => get_the_title($form_id), '{entry_id}' => (string) absint($entry_id));
-        foreach ((array) $data as $field_id => $item) $tokens['{' . sanitize_key($field_id) . '}'] = is_array($item['value'] ?? '') ? implode(', ', $item['value']) : (string) ($item['value'] ?? '');
+        foreach ((array) $data as $field_id => $item) $tokens['{' . sanitize_key($field_id) . '}'] = formorbit_display_value($item['value'] ?? '');
         $message = strtr($settings['sms_message'] ?? __('New {form_name} submission #{entry_id}.', 'formorbit'), $tokens);
         $integration = (array) get_option('webform_pro_integrations', array());
         if (!empty($settings['admin_sms_enabled']) && !empty($integration['sms_admin_number'])) do_action('formorbit_send_sms', $integration['sms_admin_number'], $message, $integration);
@@ -357,7 +357,7 @@ class FormOrbit_Form_Tools {
         if (empty($settings['followup_enabled'])) return;
         $data = (array) get_post_meta($entry_id, '_webform_data', true);
         $tokens = array('{form_name}' => get_the_title($form_id), '{entry_id}' => (string) absint($entry_id));
-        foreach ($data as $field_id => $item) $tokens['{' . sanitize_key($field_id) . '}'] = is_array($item['value'] ?? '') ? implode(', ', $item['value']) : (string) ($item['value'] ?? '');
+        foreach ($data as $field_id => $item) $tokens['{' . sanitize_key($field_id) . '}'] = formorbit_display_value($item['value'] ?? '');
         $channel = $settings['followup_channel'] ?? 'email';
         $message = strtr($settings['followup_message'] ?? '', $tokens);
         if (in_array($channel, array('email', 'both'), true)) {

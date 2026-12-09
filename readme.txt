@@ -115,6 +115,11 @@ No. FormOrbit Pro includes the shared builder and can run by itself. If both edi
 * Moved optional site-profile reporting to the new Web Ninja license service host, with automatic fallback to its legacy route.
 * Pro plan buttons now open checkout directly; the Lifetime plan covers up to 3 websites.
 * Added an entry-status hook so add-ons can show payment state beside each entry.
+* Choice values stored with prices (Option|19.99) now display as "Option (19.99)" in entries, CSV exports, emails, PDFs and merge tags.
+* Fixed PHP warnings for date rules and nested field widths saved before those settings existed.
+* Fixed an invalid pattern on the reCAPTCHA project ID field that modern browsers rejected.
+* Save & Continue resume links now keep the current page on private-network and staging hosts.
+* Moving a form to the trash now reports failures instead of silently doing nothing.
 
 = 6.0.4 =
 * Wait at least 30 days from recorded first use before showing the review request, regardless of the number of forms.

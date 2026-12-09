@@ -1,0 +1,107 @@
+<p align="center">
+  <a href="https://webninjallc.com/plugins/formorbit"><img src=".github/media/hero.png" alt="FormOrbit: a visual WordPress form builder" width="100%"></a>
+</p>
+
+<p align="center">
+  <a href="https://wordpress.org/plugins/formorbit/"><img alt="WordPress.org" src="https://img.shields.io/wordpress/plugin/v/formorbit?label=WordPress.org&color=7c5cff&style=flat-square"></a>
+  <img alt="Requires WordPress 6.2+" src="https://img.shields.io/badge/WordPress-6.2%2B-0c0d24?style=flat-square&logo=wordpress">
+  <img alt="Tested up to 7.1" src="https://img.shields.io/badge/tested%20up%20to-7.1-0c0d24?style=flat-square">
+  <img alt="PHP 7.4+" src="https://img.shields.io/badge/PHP-7.4%2B-0c0d24?style=flat-square&logo=php&logoColor=white">
+  <a href="LICENSE"><img alt="GPLv2 or later" src="https://img.shields.io/badge/license-GPLv2%2B-3ee6c1?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="https://webninjallc.com/plugins/formorbit"><b>Website</b></a> ·
+  <a href="https://wordpress.org/plugins/formorbit/"><b>WordPress.org</b></a> ·
+  <a href="https://licenses.webninjallc.com/products/formorbit-pro/buy"><b>Get Pro</b></a> ·
+  <a href="readme.txt"><b>Changelog</b></a>
+</p>
+
+---
+
+FormOrbit is a visual form builder for WordPress. Build contact forms, multi-step applications, bookings, surveys, polls and scored quizzes on one drag-and-drop canvas. Publish them anywhere with a shortcode, and keep every entry inside your own WordPress database.
+
+Free and Pro share the complete builder: every field type, template, design control and export format. Pro adds licensed connections to payment gateways, CRMs, calendars, SMS and automation tools.
+
+## Build
+
+<img src=".github/media/builder.png" alt="FormOrbit builder with pages, fields and settings panel" width="100%">
+
+- Drag-and-drop canvas with named pages, a progress bar and desktop, tablet and phone previews
+- 25+ field types, including name, phone with country codes, address, date and time, rating, slider, upload, signature, repeater, groups, calculations, products and post fields
+- Conditional visibility, validation, safe field-type conversion and one-click duplication
+- 35+ ready-made templates for leads, bookings, orders, onboarding, HR, healthcare and events
+- Presets, saved themes, Google Fonts, per-field typography, spacing, radius, icons and scoped custom CSS
+
+<table>
+  <tr>
+    <td width="62%"><img src=".github/media/templates.png" alt="Template gallery"></td>
+    <td width="38%"><img src=".github/media/frontend.png" alt="A published multi-step booking form"></td>
+  </tr>
+  <tr>
+    <td><sub>Start from a template or a blank form</sub></td>
+    <td><sub>The published form inherits your theme</sub></td>
+  </tr>
+</table>
+
+## Collect
+
+<img src=".github/media/entries.png" alt="Entries screen with submitted data and status badges" width="100%">
+
+- WordPress-native entries with filtering, status badges, deletion and CSV export
+- Save & Continue with secure, expiring resume links sent by email
+- Admin and visitor emails, scheduled follow-ups and PDF attachments
+- Honeypot, timing checks, rate limits, login requirements, submission limits and Google reCAPTCHA (classic or Enterprise)
+- Built-in SMTP delivery with presets for Mailgun, Brevo, SendGrid, Amazon SES, Postmark, Gmail, Microsoft 365 and more
+
+## Understand
+
+<img src=".github/media/analytics.png" alt="Analytics with views, visitors, engagement and conversion per form" width="100%">
+
+Views, unique visitors, engagement, submissions and conversion for each form and date range, with live poll percentages and quiz scoring.
+
+## Move in, move out
+
+- Import from WPForms, Gravity Forms, Fluent Forms, Contact Form 7, Formidable Forms and Forminator
+- Rebuild any public HTML form from its URL
+- Export forms as JSON, CSV or XML
+
+<img src=".github/media/forms.png" alt="All forms with shortcodes, entry counts and embeds" width="100%">
+
+## Getting started
+
+1. Install **FormOrbit** from *Plugins → Add New*, or upload a release zip.
+2. Open **FormOrbit → Add New**, choose a template and press **Save form**.
+3. Paste the shortcode into any page:
+
+```text
+[formorbit id="123"]
+```
+
+The builder's **Embed** button also gives you a PHP snippet for theme templates.
+
+## FormOrbit Pro
+
+| Plan | Websites | Price |
+| --- | --- | --- |
+| [Pro annual](https://licenses.webninjallc.com/products/formorbit-pro/buy) | 1 | $19.99 / year |
+| [Pro bundle](https://licenses.webninjallc.com/products/formorbit-pro-bundle/buy) | 10 | $99.99 / year |
+| [Lifetime](https://licenses.webninjallc.com/products/formorbit-lifetime/buy) | 3 | $249.99 once |
+
+Pro connects forms to Stripe, PayPal and Square checkout; Mailchimp, AWeber, Brevo, ActiveCampaign, Kit, GetResponse and HighLevel; Google, Outlook and Apple calendars, Calendly, Cal.com and Acuity; Twilio, Vonage, MessageBird and Telnyx SMS; and Zapier and signed webhooks.
+
+## Development
+
+```bash
+php .github/tests/parity.php
+```
+
+```bash
+FORMORBIT_TEST_DEPS=/path/to/node_modules node .github/tests/builder.cjs
+```
+
+The builder test drives the real editor in Chromium through Playwright. CI runs both on every push. Pushing a version tag that matches `formorbit.php` and the `Stable tag` deploys to WordPress.org.
+
+## License
+
+GPLv2 or later. Built by [Web Ninja LLC](https://webninjallc.com).

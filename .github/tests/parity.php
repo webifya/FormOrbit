@@ -28,6 +28,7 @@ function is_email($s){return is_string($s)&&filter_var($s,FILTER_VALIDATE_EMAIL)
 function check($condition,$label){if(!$condition)throw new RuntimeException('FAIL: '.$label);echo 'PASS: '.$label."\n";}
 require WEBFORM_PATH.'includes/formorbit-appearance.php';
 require WEBFORM_PATH.'includes/formorbit-countries.php';
+require WEBFORM_PATH.'includes/formorbit-format.php';
 require WEBFORM_PATH.'includes/class-formorbit-fields.php';
 require WEBFORM_PATH.'includes/class-formorbit-form-tools.php';
 require WEBFORM_PATH.'includes/class-formorbit-drafts.php';
