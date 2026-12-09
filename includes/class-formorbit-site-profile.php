@@ -3,7 +3,12 @@
 defined('ABSPATH') || exit;
 
 final class FormOrbit_Site_Profile {
-    const ENDPOINT = 'https://www.webninjallc.com/wp-json/wnlm/v1/site-profile';
+    // Primary endpoint first; the legacy WordPress REST path on the same host is
+    // used only when the primary is unreachable or reports a missing route.
+    const ENDPOINTS = array(
+        'https://licenses.webninjallc.com/api/v1/site-profile',
+        'https://licenses.webninjallc.com/wp-json/wnlm/v1/site-profile',
+    );
     const CRON_HOOK = 'formorbit_daily_site_profile';
     const INSTANCE_OPTION = 'formorbit_site_instance_id';
     const STATUS_OPTION = 'formorbit_site_profile_status';
@@ -45,15 +50,18 @@ final class FormOrbit_Site_Profile {
                 'contact_email' => $site_data['admin_email'],
                 'telemetry_consent' => 'yes',
             ));
-            $response = wp_safe_remote_post(self::ENDPOINT, array(
-                'timeout' => 10,
-                'redirection' => 2,
-                'headers' => array(
-                    'Accept' => 'application/json',
-                    'User-Agent' => 'FormOrbit/' . (defined('WEBFORM_VERSION') ? WEBFORM_VERSION : 'unknown') . '; ' . home_url('/'),
-                ),
-                'body' => $payload,
-            ));
+            foreach (self::ENDPOINTS as $endpoint) {
+                $response = wp_safe_remote_post($endpoint, array(
+                    'timeout' => 10,
+                    'redirection' => 2,
+                    'headers' => array(
+                        'Accept' => 'application/json',
+                        'User-Agent' => 'FormOrbit/' . (defined('WEBFORM_VERSION') ? WEBFORM_VERSION : 'unknown') . '; ' . home_url('/'),
+                    ),
+                    'body' => $payload,
+                ));
+                if (!is_wp_error($response) && wp_remote_retrieve_response_code($response) !== 404) break;
+            }
             $results[$product['product']] = $this->response_status($response);
         }
 

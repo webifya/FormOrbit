@@ -457,7 +457,7 @@ class Webform_Admin {
         <div class="webform-card"><table class="widefat striped"><thead><tr><th><?php esc_html_e('Form', 'formorbit'); ?></th><th><?php esc_html_e('Status', 'formorbit'); ?></th><th><?php esc_html_e('Submitted data', 'formorbit'); ?></th><th><?php esc_html_e('Date', 'formorbit'); ?></th><th></th></tr></thead><tbody>
         <?php if (!$entries) : ?><tr><td colspan="5"><?php esc_html_e('No entries yet.', 'formorbit'); ?></td></tr><?php endif; ?>
         <?php foreach ($entries as $entry) : $data = get_post_meta($entry->ID, '_webform_data', true); $form_id = get_post_meta($entry->ID, '_webform_form_id', true); ?>
-            <tr><td><?php echo esc_html(get_the_title($form_id)); ?></td><td><?php $entry_status = get_post_meta($entry->ID, '_webform_entry_status', true) ?: 'submitted'; ?><span class="webform-entry-status webform-entry-status-<?php echo esc_attr($entry_status); ?>"><?php echo esc_html($entry_status === 'draft' ? __('Draft', 'formorbit') : __('Submitted', 'formorbit')); ?></span></td><td><?php foreach ((array) $data as $key => $item) : $item = is_array($item) && isset($item['label']) ? $item : array('label' => $key, 'value' => $item); ?><div><strong><?php echo esc_html($item['label']); ?>:</strong> <?php echo esc_html(is_array($item['value']) ? implode(', ', $item['value']) : $item['value']); ?></div><?php endforeach; ?></td><td><?php echo esc_html(get_the_date('', $entry)); ?></td><td><a class="button-link-delete" onclick="return confirm('<?php echo esc_js(__('Permanently delete this entry?', 'formorbit')); ?>')" href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=formorbit_delete_entry&entry_id=' . $entry->ID), 'webform_delete_entry_' . $entry->ID)); ?>"><?php esc_html_e('Delete', 'formorbit'); ?></a></td></tr>
+            <tr><td><?php echo esc_html(get_the_title($form_id)); ?></td><td><?php $entry_status = get_post_meta($entry->ID, '_webform_entry_status', true) ?: 'submitted'; ?><span class="webform-entry-status webform-entry-status-<?php echo esc_attr($entry_status); ?>"><?php echo esc_html($entry_status === 'draft' ? __('Draft', 'formorbit') : __('Submitted', 'formorbit')); ?></span><?php do_action('formorbit_entry_status_badges', $entry->ID); ?></td><td><?php foreach ((array) $data as $key => $item) : $item = is_array($item) && isset($item['label']) ? $item : array('label' => $key, 'value' => $item); ?><div><strong><?php echo esc_html($item['label']); ?>:</strong> <?php echo esc_html(is_array($item['value']) ? implode(', ', $item['value']) : $item['value']); ?></div><?php endforeach; ?></td><td><?php echo esc_html(get_the_date('', $entry)); ?></td><td><a class="button-link-delete" onclick="return confirm('<?php echo esc_js(__('Permanently delete this entry?', 'formorbit')); ?>')" href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=formorbit_delete_entry&entry_id=' . $entry->ID), 'webform_delete_entry_' . $entry->ID)); ?>"><?php esc_html_e('Delete', 'formorbit'); ?></a></td></tr>
         <?php endforeach; ?>
         </tbody></table></div>
         <?php echo wp_kses_post((string) paginate_links(array('base' => add_query_arg('paged', '%#%'), 'format' => '', 'current' => $paged, 'total' => $query->max_num_pages, 'type' => 'list'))); ?></div>
@@ -1166,9 +1166,9 @@ class Webform_Admin {
             __('Pro: Messaging and automation', 'formorbit') => array(__('Twilio, Vonage, MessageBird and Telnyx SMS', 'formorbit'), __('Zapier and webhooks', 'formorbit'), __('Google Calendar, Outlook, Calendly, Cal.com, Acuity and Apple calendar connections', 'formorbit')),
         );
         $plans = array(
-            array('name' => __('Pro Annual', 'formorbit'), 'price' => '$19.99', 'term' => __('per year', 'formorbit'), 'sites' => __('1 website', 'formorbit'), 'url' => $this->upgrade_url('plans-single'), 'featured' => false),
-            array('name' => __('Pro Bundle', 'formorbit'), 'price' => '$99.99', 'term' => __('per year', 'formorbit'), 'sites' => __('Up to 10 websites', 'formorbit'), 'url' => $this->upgrade_url('plans-bundle'), 'featured' => true),
-            array('name' => __('Pro Lifetime', 'formorbit'), 'price' => '$249.99', 'term' => __('one-time payment', 'formorbit'), 'sites' => __('1 website · lifetime license', 'formorbit'), 'url' => $this->upgrade_url('plans-lifetime'), 'featured' => false),
+            array('name' => __('Pro Annual', 'formorbit'), 'price' => '$19.99', 'term' => __('per year', 'formorbit'), 'sites' => __('1 website', 'formorbit'), 'url' => $this->purchase_url('formorbit-pro', 'plans-single'), 'featured' => false),
+            array('name' => __('Pro Bundle', 'formorbit'), 'price' => '$99.99', 'term' => __('per year', 'formorbit'), 'sites' => __('Up to 10 websites', 'formorbit'), 'url' => $this->purchase_url('formorbit-pro-bundle', 'plans-bundle'), 'featured' => true),
+            array('name' => __('Pro Lifetime', 'formorbit'), 'price' => '$249.99', 'term' => __('one-time payment', 'formorbit'), 'sites' => __('Up to 3 websites · lifetime license', 'formorbit'), 'url' => $this->purchase_url('formorbit-lifetime', 'plans-lifetime'), 'featured' => false),
         );
         ?>
         <div class="wrap webform-wrap webform-pro-page">
@@ -1183,6 +1183,18 @@ class Webform_Admin {
             <p class="description"><?php esc_html_e('FormOrbit Pro will install as a separate licensed add-on. Your forms and entries remain compatible with the free plugin.', 'formorbit'); ?></p>
         </div>
         <?php
+    }
+
+    private function purchase_url($product, $source) {
+        $url = add_query_arg(
+            array(
+                'utm_source' => 'formorbit-plugin',
+                'utm_medium' => 'upgrade',
+                'utm_campaign' => sanitize_key($source),
+            ),
+            'https://licenses.webninjallc.com/products/' . sanitize_key($product) . '/buy'
+        );
+        return apply_filters('webform_upgrade_url', $url, $source);
     }
 
     private function upgrade_url($source) {

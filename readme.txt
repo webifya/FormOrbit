@@ -4,7 +4,7 @@ Tags: form, form builder, drag and drop, multi-step form, contact form
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 6.0.4
+Stable tag: 6.0.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -61,9 +61,9 @@ Free and Pro now share the complete field and design toolkit. Pro adds licensed 
 
 Plans:
 
-* [Single-site annual — $19.99/year](https://www.webninjallc.com/product/formorbit-pro/)
-* [Up to 10 sites — $99.99/year](https://www.webninjallc.com/product/formorbit-pro-bundle/)
-* [Single-site lifetime — $249.99](https://www.webninjallc.com/product/formorbit-lifetime/)
+* [Single-site annual — $19.99/year](https://licenses.webninjallc.com/products/formorbit-pro/buy)
+* [Up to 10 sites — $99.99/year](https://licenses.webninjallc.com/products/formorbit-pro-bundle/buy)
+* [Up to 3 sites, lifetime — $249.99 one time](https://licenses.webninjallc.com/products/formorbit-lifetime/buy)
 
 FormOrbit is created by Mahfuzar Rahman and maintained by Web Ninja LLC.
 
@@ -110,6 +110,11 @@ No. FormOrbit Pro includes the shared builder and can run by itself. If both edi
 5. Copy the generated `[formorbit id="123"]` shortcode into any post or page.
 
 == Changelog ==
+
+= 6.0.5 =
+* Moved optional site-profile reporting to the new Web Ninja license service host, with automatic fallback to its legacy route.
+* Pro plan buttons now open checkout directly; the Lifetime plan covers up to 3 websites.
+* Added an entry-status hook so add-ons can show payment state beside each entry.
 
 = 6.0.4 =
 * Wait at least 30 days from recorded first use before showing the review request, regardless of the number of forms.
