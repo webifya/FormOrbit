@@ -1,0 +1,60 @@
+name: Update WordPress.org assets and readme
+
+# Pushes .wordpress-org/ (banners, icons, screenshots) and readme.txt to the
+# WordPress.org SVN without releasing a new plugin version. Run it manually
+# from the Actions tab after the release containing readme.txt is published.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wordpress-org-deploy
+  cancel-in-progress: false
+
+jobs:
+  assets:
+    name: Update assets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in banner-1544x500.png banner-772x250.png icon-128x128.png icon-256x256.png; do
+            test -f ".wordpress-org/$f" || { echo "Missing .wordpress-org/$f"; exit 1; }
+          done
+          STABLE_TAG=$(sed -n 's/^Stable tag: //p' readme.txt | head -n 1 | tr -d '\r')
+          echo "Readme stable tag: ${STABLE_TAG}"
+
+      - name: Resolve WordPress.org credentials
+        id: credentials
+        shell: bash
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          WORDPRESS_SVN_USERNAME: ${{ secrets.WORDPRESS_SVN_USERNAME }}
+          WORDPRESS_SVN_PASSWORD: ${{ secrets.WORDPRESS_SVN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          USERNAME="${SVN_USERNAME:-${WORDPRESS_SVN_USERNAME:-}}"
+          PASSWORD="${SVN_PASSWORD:-${WORDPRESS_SVN_PASSWORD:-}}"
+          if [ -z "${USERNAME}" ] || [ -z "${PASSWORD}" ]; then
+            echo "Error: SVN_USERNAME and SVN_PASSWORD repository secrets are required."
+            exit 1
+          fi
+          echo "svn_username=${USERNAME}" >> "${GITHUB_OUTPUT}"
+          echo "svn_password=${PASSWORD}" >> "${GITHUB_OUTPUT}"
+
+      - name: Update WordPress.org assets
+        uses: 10up/action-wordpress-plugin-asset-update@stable
+        env:
+          SVN_USERNAME: ${{ steps.credentials.outputs.svn_username }}
+          SVN_PASSWORD: ${{ steps.credentials.outputs.svn_password }}
+          SLUG: formorbit
+          ASSETS_DIR: .wordpress-org
+          IGNORE_OTHER_FILES: true

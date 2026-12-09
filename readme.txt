@@ -109,6 +109,17 @@ No. FormOrbit Pro includes the shared builder and can run by itself. If both edi
 4. Build and save your form.
 5. Copy the generated `[formorbit id="123"]` shortcode into any post or page.
 
+== Screenshots ==
+
+1. Visual builder with multi-page forms, field settings and live layout.
+2. A published multi-page order form on the front end.
+3. Templates for contact, feedback, applications, events and more.
+4. All forms with shortcodes, entry counts and status.
+5. Entries with filters, status and CSV export.
+6. Analytics for views, visitors, engagement and conversion.
+7. Email Delivery with SMTP presets and a test email.
+8. Import and export tools, including importing from a public form URL.
+
 == Changelog ==
 
 = 6.0.5 =
@@ -120,6 +131,10 @@ No. FormOrbit Pro includes the shared builder and can run by itself. If both edi
 * Fixed an invalid pattern on the reCAPTCHA project ID field that modern browsers rejected.
 * Save & Continue resume links now keep the current page on private-network and staging hosts.
 * Moving a form to the trash now reports failures instead of silently doing nothing.
+* Product, option and shipping choices are checked against the form's configured options on submission, and quantity and donation amounts against their limits.
+* Price and total fields remember their currency, and live totals now handle field groups, repeaters and zero-decimal currencies such as JPY.
+* The Product Order and Donation templates now use priced product, quantity and donation fields.
+* New WordPress.org banner and screenshots; External services section clarified.
 
 = 6.0.4 =
 * Wait at least 30 days from recorded first use before showing the review request, regardless of the number of forms.
@@ -510,20 +525,20 @@ Selecting a Google font loads its stylesheet and font files from Google on pages
 
 When an administrator supplies a public form URL, FormOrbit requests that page from its website to read supported HTML fields. The destination receives the server IP address and requested URL. No form entries, license keys or integration credentials are included. Only import forms you have permission to reuse.
 
-This plugin can use Google reCAPTCHA to detect automated or abusive submissions. The service is contacted only when a site administrator enables reCAPTCHA, supplies credentials, and places a CAPTCHA field in a form.
+= Google reCAPTCHA (optional) =
 
-On a page containing an enabled CAPTCHA field, the browser loads the Google reCAPTCHA script from `google.com`. When the form is submitted, classic or migrated v2 mode sends the reCAPTCHA response token and visitor IP address to Google's SiteVerify API. Google Cloud reCAPTCHA Enterprise mode sends the response token, configured site key and action, visitor IP address, and browser user agent to the reCAPTCHA Enterprise assessments API.
+Used only when an administrator enables reCAPTCHA, supplies credentials and adds a CAPTCHA field to a form. On those pages the browser loads the reCAPTCHA script from `google.com`. On submission, classic mode sends the response token and visitor IP address to Google's SiteVerify API; reCAPTCHA Enterprise mode sends the response token, site key, action, visitor IP address and browser user agent to the reCAPTCHA Enterprise assessments API.
 
-Google reCAPTCHA service information: https://www.google.com/recaptcha/about/
+Service: https://www.google.com/recaptcha/about/ . Terms: https://policies.google.com/terms . Privacy: https://policies.google.com/privacy . Google Cloud terms: https://cloud.google.com/terms/service-terms .
 
-Google Terms of Service: https://policies.google.com/terms
+= SMTP email delivery (optional) =
 
-Google Privacy Policy: https://policies.google.com/privacy
+When an administrator enables SMTP on the Email Delivery page, outgoing WordPress and form emails (recipients, subject, message and attachments) are sent through the mail server the administrator selects, such as Mailgun, Brevo, SendGrid, Amazon SES, Postmark, Mailjet, MailerSend, Gmail, Microsoft 365 or Zoho. Each provider's own terms and privacy policy apply.
 
-Google Cloud Service Terms: https://cloud.google.com/terms/service-terms
+= Compatibility Profile (optional, off by default) =
 
-The optional Compatibility Profile connects to Web Ninja LLC to help improve FormOrbit updates, compatibility, and support. It shares basic website, administrator contact, WordPress, PHP, theme, locale, environment, and FormOrbit version details. It never shares forms, entries, passwords, payment information, or visitor data. Free administrators can disable it at any time; an active Pro license keeps its licensed installation profile connected.
+Only after an administrator turns on "Compatibility profile" in FormOrbit settings, the site sends a daily profile to Web Ninja LLC at `licenses.webninjallc.com` to help with compatibility and support. It contains the site URL, site name, administrator email, WordPress, PHP and theme versions, locale, timezone, multisite status, environment type and FormOrbit version. It never includes forms, entries, visitor data, passwords or payment information. Turn the setting off at any time to stop it. An active FormOrbit Pro license sends the same profile as part of license validation.
 
-FormOrbit service information and privacy details: https://www.webninjallc.com/plugins/formorbit/
+Terms and privacy: https://www.webninjallc.com/plugins/formorbit/ .
 
 Site owners are responsible for disclosing this service in their own privacy policy and complying with Google's terms, privacy policy, quotas, and billing requirements.
