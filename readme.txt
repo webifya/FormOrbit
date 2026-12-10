@@ -4,7 +4,7 @@ Tags: form, form builder, drag and drop, multi-step form, contact form
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 6.0.5
+Stable tag: 7.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -121,6 +121,22 @@ No. FormOrbit Pro includes the shared builder and can run by itself. If both edi
 8. Import and export tools, including importing from a public form URL.
 
 == Changelog ==
+
+= 7.0.0 =
+* New interface across every FormOrbit screen: a shared app bar, consistent page layouts, cleaner tables, and toasts in place of browser alerts. Built to sit comfortably inside WordPress admin.
+* Builder: full-height three-pane workspace with a searchable field library, drag fields from the library onto any page, select several fields at once for bulk required/optional, duplicate, delete or move, full-screen mode, and device previews.
+* Builder: undo and redo for every change, keyboard shortcuts (Ctrl+S, Ctrl+Z, Ctrl+D, Alt+arrows, Delete, /), and server-side autosave every few seconds with a restore prompt. Saving as a draft keeps a form off the site until you publish it.
+* Conditional logic: multiple rules per field with show or hide, match all or any, a "does not contain" operator, and rules that read answers from earlier pages.
+* Fields: optional help text shown under any field and announced to screen readers.
+* Templates: a new library of 40 individually designed templates in 12 categories, including multi-step applications, bookings, orders and donations, calculators and assessments, surveys and file collection. Every template installs in the free plugin with one click; payment templates note that collecting money needs a Pro gateway.
+* Templates gallery with category navigation, search, feature filters and a full preview of every page before you install.
+* Entries: filter by form, read state, starred, drafts, date range and keyword; bulk mark read, unread, star or delete; an entry detail view with previous and next, print, payment details and internal notes.
+* Entries CSV export now follows the active filters and writes one row per entry with a column per field (previously one row per field value). Spreadsheet apps open the file with the correct encoding.
+* Analytics: date ranges, comparison with the previous period, a daily activity chart, conversion by form and a view-to-submit funnel.
+* Front end: refreshed step indicator and progress bar, page transitions that respect reduced-motion settings, focus moves to each new page, fields with errors are highlighted and marked for assistive technology, a loading state on submit, and a clearer confirmation.
+* Fixed: total fields placed on a page now update live as products, quantities and shipping change.
+* Fixed: the forms list search box now filters forms.
+* All 6.x forms, entries, settings, payments and shortcodes keep working without changes.
 
 = 6.0.5 =
 * Moved optional site-profile reporting to the new Web Ninja license service host, with automatic fallback to its legacy route.
@@ -404,6 +420,9 @@ No. FormOrbit Pro includes the shared builder and can run by itself. If both edi
 * Prevented imports without a usable form structure from creating empty forms.
 
 == Upgrade Notice ==
+
+= 7.0.0 =
+A redesigned FormOrbit with a new builder, 40 templates and better entries and analytics. Existing forms and entries are unchanged. Entries CSV exports now use one row per entry.
 
 = 4.0.0 =
 This release removes the historical webform.php compatibility loader. Sites upgrading directly from a version older than 3.2.0 may need to reactivate FormOrbit once after installing the update.

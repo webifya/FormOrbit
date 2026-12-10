@@ -900,7 +900,7 @@
             action: 'formorbit_autosave_form', nonce: WebformAdmin.nonce, form_id: formId,
             name: $('#webform-name').val(), schema: JSON.stringify(schema), settings: JSON.stringify(collectSettings())
         }).done(function (response) {
-            if (response && response.success) setStatus('autosaved', 'Draft autosaved ' + timeLabel(new Date()) + ' · not published');
+            if (response && response.success) setStatus('autosaved', 'Autosaved ' + timeLabel(new Date()) + ' · publish to go live');
             else setStatus('dirty', 'Unsaved changes');
         }).fail(function () { setStatus('dirty', 'Unsaved changes · backed up in this browser'); });
     }
