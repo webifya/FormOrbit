@@ -223,7 +223,7 @@ trait FormOrbit_Admin_Screens {
         <div class="wrap webform-wrap fo-entries-screen">
             <div class="webform-page-head">
                 <div><h1><?php esc_html_e('Entries', 'formorbit'); ?></h1><p><?php esc_html_e('Review submissions, follow up and export what you need.', 'formorbit'); ?></p></div>
-                <div class="fo-page-actions"><a class="button" href="<?php echo esc_url($export_url); ?>"><?php echo $icon('download'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e('Export CSV', 'formorbit'); ?></a></div>
+                <div class="fo-page-actions"><a class="fo-link-quiet" href="<?php echo esc_url(add_query_arg('layout', 'rows', $export_url)); ?>" title="<?php esc_attr_e('One row per field value, as exported by FormOrbit 6.x', 'formorbit'); ?>"><?php esc_html_e('Legacy CSV (field rows)', 'formorbit'); ?></a><a class="button" href="<?php echo esc_url($export_url); ?>"><?php echo $icon('download'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e('Export CSV', 'formorbit'); ?></a></div>
             </div>
             <?php if ($notice) : ?><div class="notice notice-success is-dismissible"><p><?php echo esc_html($notice === 'deleted' ? __('Selected entries were deleted.', 'formorbit') : __('Entries updated.', 'formorbit')); ?></p></div><?php endif; ?>
             <div class="webform-card fo-entries-card">
@@ -419,29 +419,60 @@ trait FormOrbit_Admin_Screens {
         check_admin_referer('webform_export_entries');
         $filters = $this->entry_filters();
         $entries = get_posts(array_merge($this->entry_query_args($filters), array('posts_per_page' => -1)));
-        // Build columns from the union of labels so each entry is one row.
+        $layout = isset($_GET['layout']) && sanitize_key(wp_unslash($_GET['layout'])) === 'rows' ? 'rows' : 'columns';
+        $form_titles = array();
+        $base = function ($entry) use (&$form_titles) {
+            $form_id = (int) get_post_meta($entry->ID, '_webform_form_id', true);
+            if (!isset($form_titles[$form_id])) $form_titles[$form_id] = $this->csv_cell(get_the_title($form_id));
+            return array($entry->ID, $form_titles[$form_id], $entry->post_date, get_post_meta($entry->ID, '_webform_entry_status', true) ?: 'submitted');
+        };
+        nocache_headers();
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename=formorbit-entries-' . gmdate('Y-m-d') . ($layout === 'rows' ? '-rows' : '') . '.csv');
+        $output = fopen('php://output', 'w');
+        fwrite($output, "\xEF\xBB\xBF");
+        if ($layout === 'rows') {
+            // 6.x layout: one row per submitted value.
+            fputcsv($output, array('Entry ID', 'Form', 'Date', 'Status', 'Field ID', 'Field', 'Value'));
+            foreach ($entries as $entry) {
+                $head = $base($entry);
+                foreach ((array) get_post_meta($entry->ID, '_webform_data', true) as $key => $item) {
+                    $item = is_array($item) && isset($item['label']) ? $item : array('label' => (string) $key, 'value' => $item);
+                    fputcsv($output, array_merge($head, array($this->csv_cell((string) $key), $this->csv_cell((string) $item['label']), $this->csv_cell(formorbit_display_value($item['value'])))));
+                }
+            }
+            fclose($output);
+            exit;
+        }
+        // One row per entry. Columns are keyed by the stored field ID (plus its
+        // label, so unrelated fields that reuse an ID across forms stay apart);
+        // two fields that share a label never overwrite each other.
         $columns = array();
         $rows = array();
         foreach ($entries as $entry) {
             $row = array();
-            foreach ($this->entry_items($entry->ID) as $item) {
-                $label = (string) $item['label'];
-                $columns[$label] = true;
-                $row[$label] = formorbit_display_value($item['value']);
+            foreach ((array) get_post_meta($entry->ID, '_webform_data', true) as $key => $item) {
+                $key = (string) $key;
+                $item = is_array($item) && isset($item['label']) ? $item : array('label' => $key, 'value' => $item);
+                $label = trim((string) $item['label']) !== '' ? trim((string) $item['label']) : $key;
+                $column = $key . "\0" . strtolower($label);
+                if (!isset($columns[$column])) $columns[$column] = array($key, $label);
+                $row[$column] = formorbit_display_value($item['value']);
             }
             $rows[] = array($entry, $row);
         }
-        nocache_headers();
-        header('Content-Type: text/csv; charset=utf-8');
-        header('Content-Disposition: attachment; filename=formorbit-entries-' . gmdate('Y-m-d') . '.csv');
-        $output = fopen('php://output', 'w');
-        fwrite($output, "\xEF\xBB\xBF");
-        fputcsv($output, array_merge(array('Entry ID', 'Form', 'Date', 'Status'), array_map(array($this, 'csv_cell'), array_keys($columns))));
+        $label_uses = array_count_values(array_map(function ($c) { return strtolower($c[1]); }, $columns));
+        $headings = array();
+        foreach ($columns as $column) {
+            list($key, $label) = $column;
+            $headings[] = $this->csv_cell($label_uses[strtolower($label)] > 1 && $label !== $key ? $label . ' (' . $key . ')' : $label);
+        }
+        fputcsv($output, array_merge(array('Entry ID', 'Form', 'Date', 'Status'), $headings));
         foreach ($rows as $pair) {
             list($entry, $row) = $pair;
-            $line = array($entry->ID, $this->csv_cell(get_the_title((int) get_post_meta($entry->ID, '_webform_form_id', true))), $entry->post_date, get_post_meta($entry->ID, '_webform_entry_status', true) ?: 'submitted');
-            foreach (array_keys($columns) as $label) {
-                $line[] = $this->csv_cell($row[$label] ?? '');
+            $line = $base($entry);
+            foreach (array_keys($columns) as $key) {
+                $line[] = $this->csv_cell($row[$key] ?? '');
             }
             fputcsv($output, $line);
         }

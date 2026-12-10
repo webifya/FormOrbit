@@ -241,3 +241,24 @@
         });
     });
 })();
+
+// Suggested donation amounts fill the amount input and stay in sync with it.
+document.addEventListener('click', function (event) {
+    var chip = event.target.closest ? event.target.closest('.webform-amount') : null;
+    if (!chip) return;
+    var field = chip.closest('.webform-field');
+    var input = field && field.querySelector('input[type="number"]');
+    if (!input) return;
+    input.value = chip.getAttribute('data-amount');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    field.querySelectorAll('.webform-amount').forEach(function (other) { other.setAttribute('aria-pressed', other === chip ? 'true' : 'false'); });
+});
+document.addEventListener('input', function (event) {
+    var input = event.target;
+    if (!input || !input.closest) return;
+    var field = input.closest('.webform-field-donation');
+    if (!field || input.type !== 'number') return;
+    field.querySelectorAll('.webform-amount').forEach(function (chip) { chip.setAttribute('aria-pressed', parseFloat(chip.getAttribute('data-amount')) === parseFloat(input.value) ? 'true' : 'false'); });
+});
+

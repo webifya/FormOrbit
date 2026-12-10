@@ -556,3 +556,55 @@
     .webform-public .webform-stage.is-active, .webform-public .webform-message.is-success { animation: none; }
     .webform-public .webform-progress-bar { transition: none; }
 }
+
+/* 7.0 layouts ------------------------------------------------------------ */
+/* Split: labels in a left column, controls on the right. */
+@media (min-width: 720px) {
+    .webform-public.webform-layout-split .webform-stage > div.webform-field:is(.webform-field-text, .webform-field-email, .webform-field-phone, .webform-field-url, .webform-field-number, .webform-field-date, .webform-field-time, .webform-field-select, .webform-field-textarea, .webform-field-file, .webform-field-calculation, .webform-field-quantity, .webform-field-currency, .webform-field-password, .webform-field-slider, .webform-field-range) { display: grid; grid-template-columns: minmax(150px, 34%) minmax(0, 1fr); column-gap: 28px; align-items: start; flex-basis: 100% !important; max-width: 100% !important; width: 100% !important; }
+    .webform-public.webform-layout-split .webform-stage > div.webform-field:is(.webform-field-text, .webform-field-email, .webform-field-phone, .webform-field-url, .webform-field-number, .webform-field-date, .webform-field-time, .webform-field-select, .webform-field-textarea, .webform-field-file, .webform-field-calculation, .webform-field-quantity, .webform-field-currency, .webform-field-password, .webform-field-slider, .webform-field-range) > label:first-child { grid-column: 1; padding-top: 10px; margin: 0; }
+    .webform-public.webform-layout-split .webform-stage > div.webform-field:is(.webform-field-text, .webform-field-email, .webform-field-phone, .webform-field-url, .webform-field-number, .webform-field-date, .webform-field-time, .webform-field-select, .webform-field-textarea, .webform-field-file, .webform-field-calculation, .webform-field-quantity, .webform-field-currency, .webform-field-password, .webform-field-slider, .webform-field-range) > :not(label:first-child) { grid-column: 2; }
+    .webform-public.webform-layout-split .webform-stage > fieldset.webform-field:is(.webform-field-name, .webform-field-radio, .webform-field-checkbox, .webform-field-address, .webform-field-yes_no) { flex-basis: 100% !important; max-width: 100% !important; width: 100% !important; display: grid; grid-template-columns: minmax(150px, 34%) minmax(0, 1fr); column-gap: 28px; }
+    .webform-public.webform-layout-split .webform-stage > fieldset.webform-field:is(.webform-field-name, .webform-field-radio, .webform-field-checkbox, .webform-field-address, .webform-field-yes_no) > legend { float: left; grid-column: 1; padding-top: 4px; }
+    .webform-public.webform-layout-split .webform-stage > fieldset.webform-field:is(.webform-field-name, .webform-field-radio, .webform-field-checkbox, .webform-field-address, .webform-field-yes_no) > :not(legend) { grid-column: 2; }
+    .webform-public.webform-layout-split .webform-stage > .webform-field:not(.webform-field-hidden) + .webform-field {
+    flex-basis: 100% !important; max-width: 100% !important;
+}
+.webform-public.webform-layout-split .webform-stage > .webform-field + .webform-field { border-top: 1px solid color-mix(in srgb, var(--wf-border, #dfe1e6) 60%, transparent); padding-top: var(--wf-field-space, 20px); }
+}
+/* Underline: open, editorial fields with a single rule. */
+.webform-public.webform-layout-underline input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]),
+.webform-public.webform-layout-underline select,
+.webform-public.webform-layout-underline textarea { border-width: 0 0 1.5px !important; border-radius: 0 !important; background: transparent !important; padding-left: 0 !important; padding-right: 0 !important; box-shadow: none !important; }
+.webform-public.webform-layout-underline select { padding-right: 24px !important; }
+.webform-public.webform-layout-underline textarea { border-width: 1.5px !important; padding: 10px 12px !important; }
+.webform-public.webform-layout-underline input:focus, .webform-public.webform-layout-underline select:focus, .webform-public.webform-layout-underline textarea:focus { border-color: var(--wf-accent) !important; outline: none; box-shadow: 0 1.5px 0 0 var(--wf-accent) !important; }
+.webform-public.webform-layout-underline .webform-field > label, .webform-public.webform-layout-underline .webform-field > legend { text-transform: uppercase; letter-spacing: .08em; font-size: calc(var(--wf-label-size, 14px) * .82); }
+/* Filled: tinted controls without borders until focus. */
+.webform-public.webform-layout-filled input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]),
+.webform-public.webform-layout-filled select,
+.webform-public.webform-layout-filled textarea { background: color-mix(in srgb, var(--wf-accent) 7%, var(--wf-field-bg, #fff)) !important; border-color: transparent !important; border-bottom: 2px solid color-mix(in srgb, var(--wf-accent) 30%, transparent) !important; }
+.webform-public.webform-layout-filled input:focus, .webform-public.webform-layout-filled select:focus, .webform-public.webform-layout-filled textarea:focus { border-bottom-color: var(--wf-accent) !important; background: var(--wf-field-bg, #fff) !important; outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--wf-accent) 16%, transparent) !important; }
+/* Card: an accent header band carries the page title and steps. */
+.webform-public.webform-layout-card { padding: 0 !important; overflow: hidden; border: 1px solid var(--wf-border, #dfe1e6); box-shadow: 0 1px 2px rgb(16 24 40 / 6%), 0 12px 32px -12px rgb(16 24 40 / 18%); }
+.webform-public.webform-layout-card > .webform-progress { margin: 0; border-radius: 0; }
+.webform-public.webform-layout-card > .webform-steps { margin: 0; padding: 14px var(--wf-form-padding, 28px) 0; }
+.webform-public.webform-layout-card > form { padding: 0 var(--wf-form-padding, 28px) var(--wf-form-padding, 28px); }
+.webform-public.webform-layout-card .webform-stage > h2 { margin: 0 calc(var(--wf-form-padding, 28px) * -1) var(--wf-field-space, 20px); padding: 18px var(--wf-form-padding, 28px); background: var(--wf-accent); color: var(--wf-button-text, #fff) !important; font-size: 1.15em; }
+.webform-public.webform-layout-card > .webform-steps + form .webform-stage > h2 { margin-top: 14px; }
+.webform-public.webform-layout-card .webform-actions { margin: var(--wf-field-space, 20px) calc(var(--wf-form-padding, 28px) * -1) calc(var(--wf-form-padding, 28px) * -1); padding: 16px var(--wf-form-padding, 28px); background: color-mix(in srgb, var(--wf-accent) 5%, var(--wf-form-bg, #fff)); border-top: 1px solid var(--wf-border, #dfe1e6); }
+@media (max-width: 600px) {
+    .webform-public.webform-layout-card > form { padding: 0 16px 16px; }
+    .webform-public.webform-layout-card .webform-stage > h2 { margin-left: -16px; margin-right: -16px; padding: 14px 16px; }
+    .webform-public.webform-layout-card .webform-actions { margin-left: -16px; margin-right: -16px; margin-bottom: -16px; padding: 14px 16px; }
+}
+/* Donation amounts */
+.webform-public .webform-amounts { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; margin: 0 0 10px; }
+.webform-public .webform-amount { min-height: 44px; padding: 8px 10px; border: 1px solid var(--wf-border, #dfe1e6); border-radius: var(--wf-field-radius, 7px); background: var(--wf-field-bg, #fff); color: var(--wf-text, inherit); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; }
+.webform-public .webform-amount:hover { border-color: var(--wf-accent); }
+.webform-public .webform-amount:focus-visible { outline: 2px solid var(--wf-accent); outline-offset: 2px; }
+.webform-public .webform-amount[aria-pressed="true"] { border-color: var(--wf-accent); background: var(--wf-accent); color: var(--wf-button-text, #fff); }
+.webform-public .webform-currency-control > span { background: color-mix(in srgb, var(--wf-text, #1d2327) 6%, var(--wf-field-bg, #fff)); color: var(--wf-text, inherit); border-color: var(--wf-border, #dfe1e6); }
+.webform-public.webform-layout-card .webform-stage > h2, .webform-public.webform-layout-card .webform-actions { box-sizing: border-box; width: calc(100% + 2 * var(--wf-form-padding, 28px)); max-width: none; flex: 0 0 calc(100% + 2 * var(--wf-form-padding, 28px)); }
+@media (max-width: 600px) {
+    .webform-public.webform-layout-card .webform-stage > h2, .webform-public.webform-layout-card .webform-actions { width: calc(100% + 32px); flex-basis: calc(100% + 32px); }
+}

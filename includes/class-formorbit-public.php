@@ -89,7 +89,7 @@ class Webform_Public {
         ?>
         <?php if (current_user_can('manage_options')) : ?><div class="formorbit-admin-edit"><a href="<?php echo esc_url(admin_url('admin.php?page=formorbit-builder&form_id=' . $form_id)); ?>"><?php esc_html_e('Edit this form', 'formorbit'); ?></a></div><?php endif; ?>
         <?php $available_presets = apply_filters('webform_style_presets', array('modern' => 'Modern', 'minimal' => 'Minimal', 'rounded' => 'Rounded')); $preset = array_key_exists($settings['style_preset'] ?? '', $available_presets) ? $settings['style_preset'] : 'modern'; $style_variables = apply_filters('webform_inline_style_variables', array('--wf-accent' => $settings['accent_color'] ?? '#6c4bd4', '--wf-button-text' => $settings['button_text_color'] ?? '#ffffff'), $settings, $form_id); $inline_style = ''; foreach ($style_variables as $property => $property_value) $inline_style .= sanitize_key($property) . ':' . sanitize_text_field($property_value) . ';'; do_action('webform_before_form_markup', $form_id, $settings); ?>
-        <div id="webform-<?php echo esc_attr($form_id); ?>" class="webform-public webform-style-<?php echo esc_attr($preset); ?>" style="<?php echo esc_attr($inline_style); ?>" data-form-id="<?php echo esc_attr($form_id); ?>">
+        <div id="webform-<?php echo esc_attr($form_id); ?>" class="webform-public webform-style-<?php echo esc_attr($preset); ?> webform-layout-<?php echo esc_attr(in_array($settings['form_layout'] ?? '', array('split', 'underline', 'filled', 'card'), true) ? $settings['form_layout'] : 'stacked'); ?>" style="<?php echo esc_attr($inline_style); ?>" data-form-id="<?php echo esc_attr($form_id); ?>">
             <?php if (count($schema) > 1) : ?><div class="webform-progress" role="progressbar" aria-valuemin="1" aria-valuemax="<?php echo esc_attr(count($schema)); ?>" aria-valuenow="1"><div class="webform-progress-bar"></div></div><ol class="webform-steps"><?php foreach ($schema as $index => $stage) : ?><li class="<?php echo $index === 0 ? 'is-active' : ''; ?>" <?php echo $index === 0 ? 'aria-current="step"' : ''; ?>><?php echo esc_html($stage['title']); ?></li><?php endforeach; ?></ol><?php endif; ?>
             <form novalidate enctype="multipart/form-data">
                 <input type="hidden" name="action" value="formorbit_submit">
@@ -100,7 +100,7 @@ class Webform_Public {
                 <input type="text" name="website" class="webform-honeypot" tabindex="-1" autocomplete="off">
                 <?php foreach ($schema as $stage_index => $stage) : ?>
                     <section class="webform-stage <?php echo $stage_index === 0 ? 'is-active' : ''; ?>" data-stage="<?php echo esc_attr($stage_index); ?>" <?php echo $stage_index === 0 ? '' : 'hidden'; ?>>
-                        <?php if (count($schema) > 1) : ?><h2><?php echo esc_html($stage['title']); ?></h2><?php endif; ?>
+                        <?php if (count($schema) > 1) : ?><h2><?php echo esc_html($stage['title']); ?></h2><?php elseif (($settings['form_layout'] ?? '') === 'card') : ?><h2><?php echo esc_html(get_the_title($form_id)); ?></h2><?php endif; ?>
                         <?php foreach ($stage['fields'] as $field) : ?>
                             <?php if (!$this->is_supported_field_type($field['type'] ?? '')) continue; ?>
                             <?php if (!empty($field['row_start'])) : ?><span class="webform-row-break" aria-hidden="true"></span><?php endif; ?>
@@ -179,13 +179,13 @@ class Webform_Public {
         $custom_html = apply_filters('webform_custom_field_html', '', $field, $id, $name);
         if ($custom_html !== '') {
             $allowed_custom_html = apply_filters('webform_custom_field_allowed_html', array(
-                'div' => array('class' => true, 'data-*' => true),
+                'div' => array('class' => true, 'data-*' => true, 'role' => true, 'aria-label' => true),
                 'fieldset' => array('class' => true, 'data-*' => true),
                 'legend' => array(),
                 'label' => array('for' => true),
                 'input' => array('id' => true, 'class' => true, 'type' => true, 'name' => true, 'value' => true, 'readonly' => true, 'required' => true, 'data-*' => true),
                 'canvas' => array('id' => true, 'class' => true, 'width' => true, 'height' => true, 'data-*' => true),
-                'button' => array('type' => true, 'class' => true),
+                'button' => array('type' => true, 'class' => true, 'data-amount' => true, 'aria-pressed' => true, 'aria-label' => true),
                 'span' => array('class' => true, 'id' => true),
                 'strong' => array('class' => true, 'data-*' => true),
                 'em' => array('class' => true),

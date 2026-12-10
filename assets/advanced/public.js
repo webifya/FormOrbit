@@ -281,7 +281,8 @@
             const label = `${currency} ${amount.toFixed(decimals)}`;
             total.querySelector('strong').textContent = label;
             form.querySelectorAll('[data-formorbit-total]').forEach(field => { field.textContent = label; });
-            total.hidden = amount <= 0;
+            // A form with its own total field shows the amount there only.
+            total.hidden = amount <= 0 || !!currencySource;
         }
         form.addEventListener('change', update);
         form.addEventListener('input', update);

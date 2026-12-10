@@ -130,12 +130,16 @@ No. FormOrbit Pro includes the shared builder and can run by itself. If both edi
 * Fields: optional help text shown under any field and announced to screen readers.
 * Templates: a new library of 40 individually designed templates in 12 categories, including multi-step applications, bookings, orders and donations, calculators and assessments, surveys and file collection. Every template installs in the free plugin with one click; payment templates note that collecting money needs a Pro gateway.
 * Templates gallery with category navigation, search, feature filters and a full preview of every page before you install.
+* Each template has its own design: a palette, a system font stack, field shape, button style, width and one of five layouts. The gallery previews show each template's actual design.
+* Appearance: a new field layout setting (stacked labels, labels beside fields, underlined, filled fields, or a card with a header band) and six more system font stacks that load no external files.
+* Donation fields can offer up to six suggested amounts as buttons next to a custom amount, with a currency prefix.
 * Entries: filter by form, read state, starred, drafts, date range and keyword; bulk mark read, unread, star or delete; an entry detail view with previous and next, print, payment details and internal notes.
-* Entries CSV export now follows the active filters and writes one row per entry with a column per field (previously one row per field value). Spreadsheet apps open the file with the correct encoding.
+* Entries CSV export now follows the active filters and writes one row per entry, with columns keyed by field ID. Fields that share a label get separate columns, labelled with the field ID, so values never overwrite each other. The 6.x layout (one row per field value, now with a Field ID column) is still available as "Legacy CSV" on the Entries screen. Spreadsheet apps open both with the correct encoding.
 * Analytics: date ranges, comparison with the previous period, a daily activity chart, conversion by form and a view-to-submit funnel.
 * Front end: refreshed step indicator and progress bar, page transitions that respect reduced-motion settings, focus moves to each new page, fields with errors are highlighted and marked for assistive technology, a loading state on submit, and a clearer confirmation.
 * Fixed: total fields placed on a page now update live as products, quantities and shipping change.
 * Fixed: the forms list search box now filters forms.
+* Fixed: forms with their own total field no longer show a second automatic order total.
 * All 6.x forms, entries, settings, payments and shortcodes keep working without changes.
 
 = 6.0.5 =
@@ -422,7 +426,7 @@ No. FormOrbit Pro includes the shared builder and can run by itself. If both edi
 == Upgrade Notice ==
 
 = 7.0.0 =
-A redesigned FormOrbit with a new builder, 40 templates and better entries and analytics. Existing forms and entries are unchanged. Entries CSV exports now use one row per entry.
+A redesigned FormOrbit with a new builder, 40 templates and better entries and analytics. Existing forms and entries are unchanged. Entries CSV exports now use one row per entry; the previous layout remains available as Legacy CSV.
 
 = 4.0.0 =
 This release removes the historical webform.php compatibility loader. Sites upgrading directly from a version older than 3.2.0 may need to reactivate FormOrbit once after installing the update.

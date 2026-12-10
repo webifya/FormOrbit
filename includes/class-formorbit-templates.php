@@ -89,7 +89,7 @@ class FormOrbit_Templates {
             'row_start' => !empty($args['row']),
             'condition' => array('enabled' => false, 'action' => 'show', 'match' => 'all', 'field_id' => '', 'operator' => 'equals', 'value' => '', 'rules' => array()),
         );
-        foreach (array('formula', 'decimal_places', 'currency_code', 'currency_symbol', 'price_amount', 'signature_mode', 'repeater_min', 'repeater_max', 'repeater_button', 'children', 'group_columns', 'icon', 'address_default_country', 'phone_country') as $key) {
+        foreach (array('formula', 'decimal_places', 'currency_code', 'currency_symbol', 'price_amount', 'signature_mode', 'repeater_min', 'repeater_max', 'repeater_button', 'children', 'group_columns', 'icon', 'address_default_country', 'phone_country', 'suggested') as $key) {
             if (array_key_exists($key, $args)) $field[$key] = $args[$key];
         }
         if (!empty($args['show_if'])) {
@@ -127,8 +127,88 @@ class FormOrbit_Templates {
         // Every template installs in the free plugin. Payment collection itself needs a Pro gateway.
         $template['pro'] = false;
         $template['needs_pro'] = in_array('payments', $features, true);
-        $template['settings'] = array_merge(array('button_text_color' => '#ffffff', 'confirmation_type' => 'message'), $template['settings'] ?? array());
+        $template['settings'] = array_merge(array('button_text_color' => '#ffffff', 'confirmation_type' => 'message'), $template['settings'] ?? array(), self::design($key));
+        $template['design'] = self::design($key);
         return $template;
+    }
+
+    /**
+     * Each template's visual identity: surface, palette, typography, field
+     * shape, layout and call to action. Values stay inside the ranges the
+     * style sanitizer accepts and use system font stacks only.
+     */
+    public static function design($key) {
+        $fonts = array(
+            'sys' => 'system-ui,-apple-system,sans-serif',
+            'geo' => '"Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif',
+            'hum' => '"Gill Sans","Gill Sans MT",Calibri,"Trebuchet MS",sans-serif',
+            'rnd' => 'ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif',
+            'mono' => 'ui-monospace,"SF Mono",Menlo,Consolas,monospace',
+            'geor' => 'Georgia,serif',
+            'pal' => '"Palatino Linotype",Palatino,"Book Antiqua",serif',
+            'book' => '"Iowan Old Style",Charter,"Bitstream Charter",Georgia,serif',
+            'arial' => 'Arial,sans-serif',
+        );
+        // preset, layout, font, accent, form bg, field bg, text, border, field radius, button radius, form radius, width, submit alignment, label weight, button text
+        $table = array(
+            'contact' => array('modern', 'stacked', 'geo', '#4f46e5', '#ffffff', '#ffffff', '#1e1b4b', '#e0e0f0', 8, 8, 14, 640, 'left', 600),
+            'support-ticket' => array('corporate', 'split', 'sys', '#1d4ed8', '#f8fafc', '#ffffff', '#0f172a', '#cbd5e1', 4, 4, 4, 820, 'right', 600),
+            'callback-request' => array('rounded', 'filled', 'rnd', '#0f766e', '#f0fdfa', '#ffffff', '#134e4a', '#99f6e4', 12, 40, 24, 520, 'full', 600),
+            'project-quote' => array('elegant', 'underline', 'pal', '#7c4a1e', '#fffcf7', '#fffcf7', '#2b2118', '#d9cbb6', 0, 0, 2, 760, 'left', 500),
+            'sales-discovery' => array('corporate', 'card', 'hum', '#0f172a', '#ffffff', '#ffffff', '#0f172a', '#d4d8e0', 4, 4, 8, 760, 'right', 600),
+            'consultation' => array('pastel', 'filled', 'book', '#be185d', '#fff7fb', '#ffffff', '#4a2040', '#f3d0e2', 14, 40, 22, 600, 'full', 500),
+            'real-estate' => array('luxury', 'underline', 'pal', '#c3a35c', '#171512', '#171512', '#f7eed8', '#5d4f33', 0, 0, 0, 720, 'left', 500, '#171512'),
+            'appointment' => array('modern', 'card', 'sys', '#0369a1', '#ffffff', '#ffffff', '#0c2a43', '#cfe0ec', 8, 8, 14, 680, 'full', 600),
+            'home-service' => array('earthy', 'stacked', 'hum', '#3f6212', '#f6f3ea', '#fffdf6', '#2f3320', '#c9c2a5', 6, 6, 8, 700, 'left', 600),
+            'restaurant-reservation' => array('editorial', 'underline', 'geor', '#9f1239', '#fffdf8', '#fffdf8', '#29231e', '#cbbfae', 0, 0, 0, 600, 'center', 500),
+            'job-application' => array('modern', 'split', 'sys', '#4338ca', '#ffffff', '#ffffff', '#1f2340', '#dfe1ee', 6, 6, 10, 860, 'right', 600),
+            'employee-onboarding' => array('corporate', 'card', 'geo', '#0f766e', '#ffffff', '#ffffff', '#123432', '#cfe3e0', 6, 6, 10, 780, 'right', 600),
+            'time-off' => array('minimal', 'filled', 'sys', '#0e7490', '#ffffff', '#ffffff', '#0f2a33', '#d5e6ec', 6, 6, 6, 560, 'full', 600),
+            'client-onboarding' => array('elegant', 'stacked', 'book', '#6d28d9', '#fdfcff', '#ffffff', '#26203a', '#e4dcf5', 6, 24, 10, 720, 'left', 600),
+            'creative-brief' => array('editorial', 'underline', 'geo', '#c2410c', '#fffaf5', '#fffaf5', '#1c1410', '#e8d2c0', 0, 0, 0, 780, 'left', 700),
+            'event-registration' => array('contrast', 'stacked', 'sys', '#e11d48', '#ffffff', '#ffffff', '#111111', '#111111', 0, 0, 0, 720, 'full', 700),
+            'webinar' => array('glass', 'card', 'geo', '#2563eb', '#f5f8ff', '#ffffff', '#0f1d3d', '#d4def5', 10, 10, 18, 620, 'full', 600),
+            'volunteer' => array('playful', 'stacked', 'rnd', '#15803d', '#fff9e8', '#ffffff', '#243028', '#2f3a33', 14, 40, 24, 640, 'center', 700),
+            'customer-satisfaction' => array('rounded', 'filled', 'rnd', '#b45309', '#fffbeb', '#ffffff', '#3b2a06', '#f5d48a', 12, 40, 22, 600, 'center', 600),
+            'product-feedback' => array('minimal', 'underline', 'sys', '#4f46e5', '#ffffff', '#ffffff', '#18181b', '#d4d4d8', 0, 4, 0, 640, 'left', 500),
+            'event-feedback' => array('pastel', 'stacked', 'rnd', '#db2777', '#fff5fa', '#ffffff', '#4a1d35', '#f5cfe1', 14, 40, 22, 600, 'center', 600),
+            'employee-pulse' => array('spacious', 'split', 'hum', '#0f766e', '#ffffff', '#ffffff', '#12302d', '#cfe5e2', 6, 6, 16, 820, 'right', 500),
+            'knowledge-quiz' => array('playful', 'card', 'rnd', '#7c3aed', '#fffaf0', '#ffffff', '#2a1f52', '#342e63', 12, 12, 22, 660, 'center', 700),
+            'product-order' => array('modern', 'stacked', 'geo', '#111827', '#ffffff', '#ffffff', '#111827', '#e5e7eb', 6, 6, 12, 700, 'full', 600),
+            'donation' => array('earthy', 'filled', 'book', '#15803d', '#f4efe5', '#fffaf0', '#2f3a2a', '#cdbd9f', 6, 6, 6, 600, 'full', 600),
+            'event-tickets' => array('neon', 'stacked', 'geo', '#5fffe0', '#12121a', '#1c1c27', '#f6f7ff', '#3a3a52', 6, 6, 12, 640, 'full', 600, '#101018'),
+            'paid-session' => array('dark', 'card', 'book', '#8b72ef', '#20202a', '#2c2c38', '#f6f6f8', '#4a4a59', 8, 8, 14, 620, 'full', 600),
+            'membership' => array('elegant', 'card', 'pal', '#7e22ce', '#fffdfa', '#ffffff', '#2b2135', '#e7dcf0', 4, 4, 6, 680, 'full', 500),
+            'course-enrollment' => array('orbit-ocean', 'filled', 'sys', '#116986', '#dff8f8', '#ffffff', '#123d58', '#91bfce', 10, 10, 28, 720, 'right', 600),
+            'newsletter' => array('compact', 'stacked', 'mono', '#111827', '#ffffff', '#ffffff', '#111827', '#d1d5db', 0, 0, 0, 460, 'full', 600),
+            'rental-application' => array('corporate', 'split', 'arial', '#334155', '#f8fafc', '#ffffff', '#1e293b', '#cbd5e1', 3, 3, 4, 880, 'right', 600),
+            'grant-application' => array('orbit-editorial', 'underline', 'book', '#047857', '#ffffff', '#ffffff', '#1c1c1c', '#999999', 0, 0, 0, 780, 'left', 600),
+            'vendor-application' => array('orbit-paper', 'split', 'geor', '#7b5831', '#faf4e6', '#fffaf0', '#382e22', '#c9bea7', 0, 0, 0, 820, 'right', 600),
+            'cleaning-estimate' => array('rounded', 'card', 'rnd', '#0e7490', '#f0fbff', '#ffffff', '#0c3341', '#bfe3ee', 12, 40, 20, 640, 'full', 600),
+            'mortgage-calculator' => array('orbit-night', 'split', 'geo', '#9cbcff', '#101b35', '#1d2b48', '#edf3ff', '#53668c', 8, 8, 20, 760, 'full', 600, '#101b35'),
+            'roi-calculator' => array('orbit-terminal', 'stacked', 'mono', '#4ccb78', '#071b12', '#102c1c', '#b9ffc8', '#4ccb78', 0, 0, 0, 680, 'left', 600, '#071b12'),
+            'website-assessment' => array('orbit-brutalist', 'stacked', 'geo', '#151515', '#ffef75', '#ffffff', '#151515', '#151515', 0, 0, 0, 700, 'left', 700, '#ffef75'),
+            'document-collection' => array('minimal', 'card', 'hum', '#475569', '#ffffff', '#ffffff', '#1e293b', '#d7dde5', 4, 4, 8, 720, 'right', 600),
+            'photo-contest' => array('orbit-glass', 'stacked', 'geo', '#744391', '#eee8ff', '#ffffff', '#38234e', '#d8c7e8', 12, 40, 24, 640, 'center', 600),
+            'warranty-claim' => array('contrast', 'split', 'sys', '#b91c1c', '#ffffff', '#ffffff', '#111111', '#111111', 2, 2, 0, 800, 'right', 700),
+        );
+        if (!isset($table[$key])) return array();
+        $d = $table[$key];
+        $button_text = $d[14] ?? '#ffffff';
+        return array(
+            'style_preset' => $d[0], 'form_layout' => $d[1], 'font_family' => $fonts[$d[2]], 'accent_color' => $d[3],
+            'form_background' => $d[4], 'field_background' => $d[5], 'text_color' => $d[6], 'border_color' => $d[7],
+            'field_radius' => $d[8], 'button_radius' => $d[9], 'form_radius' => $d[10], 'form_max_width' => $d[11],
+            'submit_alignment' => $d[12], 'label_weight' => $d[13], 'button_text_color' => $button_text,
+            'submit_background' => $d[3], 'submit_hover_background' => self::shade($d[3]), 'submit_text_color' => $button_text, 'submit_border_color' => $d[3],
+            'form_padding' => $d[1] === 'card' ? 28 : ($d[11] >= 800 ? 36 : 28),
+        );
+    }
+
+    private static function shade($hex) {
+        $rgb = array_map('hexdec', str_split(ltrim($hex, '#'), 2));
+        $dark = (0.299 * $rgb[0] + 0.587 * $rgb[1] + 0.114 * $rgb[2]) < 60;
+        return '#' . implode('', array_map(function ($c) use ($dark) { return str_pad(dechex((int) max(0, min(255, $dark ? $c + (255 - $c) * .2 : $c * .82))), 2, '0', STR_PAD_LEFT); }, $rgb));
     }
 
     private static function opts(...$values) {
@@ -570,7 +650,7 @@ class FormOrbit_Templates {
                 'description' => __('One-time or monthly gifts, an optional dedication, and Gift Aid style consent.', 'formorbit'),
                 'pages' => array($p('donate', __('Make a donation', 'formorbit'), array(
                     $f('frequency', 'radio', __('Frequency', 'formorbit'), array('required' => true, 'columns' => 2, 'options' => array(__('One-time', 'formorbit'), __('Monthly', 'formorbit')))),
-                    $f('amount', 'donation', __('Amount', 'formorbit'), array('required' => true, 'min' => 5, 'max' => 10000, 'step' => 1, 'currency_code' => 'USD', 'help' => __('$50 provides a week of meals for a family.', 'formorbit'))),
+                    $f('amount', 'donation', __('Amount', 'formorbit'), array('required' => true, 'suggested' => array(25, 50, 100, 250), 'currency_symbol' => '$', 'min' => 5, 'max' => 10000, 'step' => 1, 'currency_code' => 'USD', 'help' => __('$50 provides a week of meals for a family.', 'formorbit'))),
                     $f('dedicate', 'checkbox', __('Dedication', 'formorbit'), array('options' => array(__('Make this gift in honour or memory of someone', 'formorbit')))),
                     $f('honoree', 'text', __('Name of the person', 'formorbit'), array('show_if' => array('dedicate', 'not_empty', ''))),
                     $f('name', 'name', __('Your name', 'formorbit'), array('required' => true)),
@@ -886,7 +966,17 @@ class FormOrbit_Templates {
         $accent = sanitize_hex_color($template['settings']['accent_color'] ?? '') ?: '#5b3df5';
         $button_text = sanitize_hex_color($template['settings']['button_text_color'] ?? '') ?: '#ffffff';
         $pages = $all_pages ? $template['schema'] : array_slice($template['schema'], 0, 1);
-        $out = '<div class="fo-tp" style="--tp-accent:' . esc_attr($accent) . ';--tp-button:' . esc_attr($button_text) . '">';
+        $d = (array) ($template['design'] ?? array());
+        $vars = '--tp-accent:' . $accent . ';--tp-button:' . $button_text;
+        foreach (array('form_background' => 'bg', 'field_background' => 'field', 'text_color' => 'text', 'border_color' => 'line') as $setting => $var) {
+            if (!empty($d[$setting]) && sanitize_hex_color($d[$setting])) $vars .= ';--tp-' . $var . ':' . $d[$setting];
+        }
+        foreach (array('field_radius' => 'fr', 'button_radius' => 'br', 'form_radius' => 'r') as $setting => $var) {
+            if (isset($d[$setting])) $vars .= ';--tp-' . $var . ':' . min(40, absint($d[$setting])) . 'px';
+        }
+        if (!empty($d['font_family'])) $vars .= ';--tp-font:' . $d['font_family'];
+        $classes = 'fo-tp fo-tp-l-' . sanitize_html_class($d['form_layout'] ?? 'stacked') . ' fo-tp-s-' . sanitize_html_class($d['style_preset'] ?? 'modern') . ' fo-tp-a-' . sanitize_html_class($d['submit_alignment'] ?? 'left');
+        $out = '<div class="' . esc_attr($classes) . '" style="' . esc_attr($vars) . '">';
         if (count($template['schema']) > 1 && !$all_pages) {
             $out .= '<ol class="fo-tp-steps">';
             foreach ($template['schema'] as $index => $page) {

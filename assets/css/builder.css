@@ -276,3 +276,7 @@ html.wp-toolbar:has(body.fo-fullscreen) { padding-top: 0 !important; }
 .fo-builder-app .fo-prev-calc { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; border-radius: var(--fo-r); background: var(--fo-brand-50); }
 .fo-builder-app .fo-prev-calc code { overflow: hidden; padding: 0; background: none; color: var(--fo-muted); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
 .fo-builder-app .fo-prev-calc strong { color: var(--fo-brand-700); }
+/* Six property tabs: two tidy rows instead of a strip that hides Access and Style off-canvas. */
+.fo-builder-app .webform-property-tabs { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; padding: 6px 10px 0 !important; overflow: visible !important; }
+.fo-builder-app .webform-property-tabs button { height: 36px; padding: 0 6px !important; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fo-builder-app .webform-property-tabs button.is-active::after { left: 6px; right: 6px; }
