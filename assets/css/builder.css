@@ -256,3 +256,23 @@ html.wp-toolbar:has(body.fo-fullscreen) { padding-top: 0 !important; }
 
 .fo-builder-app .webform-field-preview .fo-card-help { display: block; margin-top: 6px; color: var(--fo-muted); font-size: 12px; line-height: 1.45; }
 .fo-builder-app .formorbit-stage-fields > .webform-field-card.is-narrow:not(:hover):not(.is-selected) > .webform-type { display: none !important; }
+.fo-builder-app .webform-open-icon-gallery { display: flex !important; align-items: center; gap: 8px; width: 100%; height: 36px; padding: 0 10px !important; border: 1px solid var(--fo-line-2) !important; border-radius: var(--fo-r) !important; background: var(--fo-surface) !important; box-shadow: none !important; color: var(--fo-ink-2) !important; font: 400 13px/1 var(--fo-font) !important; cursor: pointer; }
+.fo-builder-app .webform-open-icon-gallery:hover { border-color: var(--fo-faint) !important; }
+.fo-builder-app .webform-open-icon-gallery:focus-visible { outline: none; border-color: var(--fo-brand) !important; box-shadow: var(--fo-ring) !important; }
+.fo-builder-app .webform-open-icon-gallery .dashicons:last-child { margin-left: auto; color: var(--fo-faint); font-size: 16px; width: 16px; height: 16px; }
+
+/* Canvas previews for commerce and calculation fields */
+.fo-builder-app .fo-prev-products { display: grid; gap: 6px; margin-top: 2px; }
+.fo-builder-app .fo-prev-products i { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--fo-line-2); border-radius: var(--fo-r); background: var(--fo-surface); font-style: normal; font-size: 13px; color: var(--fo-ink-2); }
+.fo-builder-app .fo-prev-products i.is-on { border-color: var(--fo-brand); box-shadow: inset 0 0 0 1px var(--fo-brand); }
+.fo-builder-app .fo-prev-products b { flex: none; width: 12px; height: 12px; border: 1.5px solid var(--fo-line-2); border-radius: 50%; }
+.fo-builder-app .fo-prev-products i.is-on b { border: 4px solid var(--fo-brand); }
+.fo-builder-app .fo-prev-products em { margin-left: auto; font-style: normal; font-weight: 600; color: var(--fo-ink); font-variant-numeric: tabular-nums; }
+.fo-builder-app .fo-prev-qty { display: flex !important; align-items: center; justify-content: space-between; max-width: 160px; }
+.fo-builder-app .fo-prev-qty i { font-style: normal; color: var(--fo-faint); }
+.fo-builder-app .fo-prev-amounts { display: flex; flex-wrap: wrap; gap: 6px; }
+.fo-builder-app .fo-prev-amounts i { padding: 7px 12px; border: 1px solid var(--fo-line-2); border-radius: var(--fo-r); font-style: normal; font-size: 13px; color: var(--fo-ink-2); }
+.fo-builder-app .fo-prev-amounts i.is-on { border-color: var(--fo-brand); color: var(--fo-brand); font-weight: 600; }
+.fo-builder-app .fo-prev-calc { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; border-radius: var(--fo-r); background: var(--fo-brand-50); }
+.fo-builder-app .fo-prev-calc code { overflow: hidden; padding: 0; background: none; color: var(--fo-muted); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.fo-builder-app .fo-prev-calc strong { color: var(--fo-brand-700); }

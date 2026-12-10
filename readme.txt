@@ -111,12 +111,12 @@ No. FormOrbit Pro includes the shared builder and can run by itself. If both edi
 
 == Screenshots ==
 
-1. Visual builder with multi-page forms, field settings and live layout.
-2. A published multi-page order form on the front end.
-3. Templates for contact, feedback, applications, events and more.
-4. All forms with shortcodes, entry counts and status.
-5. Entries with filters, status and CSV export.
-6. Analytics for views, visitors, engagement and conversion.
+1. The builder: field library, multi-page canvas with layout controls, and field settings.
+2. A published multi-step job application with step progress.
+3. Template gallery with categories, search, feature filters and previews.
+4. All forms with shortcodes, entry counts, conversion and status.
+5. Entries with filters, starring, bulk actions and payment status.
+6. Analytics with activity, conversion by form and a submission funnel.
 7. Email Delivery with SMTP presets and a test email.
 8. Import and export tools, including importing from a public form URL.
 

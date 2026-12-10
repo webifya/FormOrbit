@@ -29,17 +29,17 @@ Free and Pro share the complete builder: every field type, template, design cont
 
 - Drag-and-drop canvas with named pages, a progress bar and desktop, tablet and phone previews
 - 25+ field types, including name, phone with country codes, address, date and time, rating, slider, upload, signature, repeater, groups, calculations, products and post fields
-- Conditional visibility, validation, safe field-type conversion and one-click duplication
-- 35+ ready-made templates for leads, bookings, orders, onboarding, HR, healthcare and events
+- Multi-rule conditional logic (show or hide, match all or any, across pages), validation, bulk editing, undo and redo, and autosave
+- 40 individually designed templates in 12 categories: contact, quotes, bookings, hiring, onboarding, events, surveys, orders and donations, membership, applications, calculators and file collection
 - Presets, saved themes, Google Fonts, per-field typography, spacing, radius, icons and scoped custom CSS
 
 <table>
   <tr>
     <td width="62%"><img src=".github/media/templates.png" alt="Template gallery"></td>
-    <td width="38%"><img src=".github/media/frontend.png" alt="A published multi-step booking form"></td>
+    <td width="38%"><img src=".github/media/frontend.png" alt="A published multi-step job application"></td>
   </tr>
   <tr>
-    <td><sub>Start from a template or a blank form</sub></td>
+    <td><sub>Browse, filter and preview 40 templates</sub></td>
     <td><sub>The published form inherits your theme</sub></td>
   </tr>
 </table>
@@ -71,7 +71,7 @@ Views, unique visitors, engagement, submissions and conversion for each form and
 ## Getting started
 
 1. Install **FormOrbit** from *Plugins → Add New*, or upload a release zip.
-2. Open **FormOrbit → Add New**, choose a template and press **Save form**.
+2. Open **FormOrbit → Templates**, pick a template and press **Use template** (or start blank from **Add New**), then **Publish**.
 3. Paste the shortcode into any page:
 
 ```text

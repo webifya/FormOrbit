@@ -121,6 +121,14 @@
                         return `<span class="webform-pro-container-preview" data-container-id="${escapeHtml(field.id)}"><b>${type === 'repeater' ? 'Repeatable row' : `${Number(field.group_columns || 2)} column group`} <small>Drop fields here</small></b><span class="webform-nested-dropzone">${children.length ? children.map((child, index) => `<i class="webform-nested-child" data-child-index="${index}" style="--child-width:${escapeHtml(child.child_width || '100')}%"><span class="dashicons dashicons-menu"></span>${escapeHtml(child.label || child.type || 'Field')}</i>`).join('') : '<em>Drag a field into this box or add one in Field settings</em>'}</span></span>`;
                     }
                     if (type === 'address') return `<span class="webform-pro-container-preview"><b>Address</b><span><i>Street</i><i>City</i><i>State</i><i>Postal code</i>${field.address_country_enabled !== false ? '<i>Country ▾</i>' : ''}</span></span>`;
+                    const split = (option) => { const parts = String(option).split('|'); return { name: parts[0].trim(), price: parts.length > 1 ? Number(parts[parts.length - 1]) || 0 : null }; };
+                    const money = (amount) => `${escapeHtml(field.currency_code || 'USD')} ${Number(amount || 0).toFixed(2)}`;
+                    if (type === 'product') return `<span class="fo-prev-products">${(field.options || []).slice(0, 4).map((option, index) => { const item = split(option); return `<i class="${index === 0 ? 'is-on' : ''}"><b></b>${escapeHtml(item.name)}<em>${item.price === null ? '' : money(item.price)}</em></i>`; }).join('') || '<i><b></b>Add products as Name|price</i>'}</span>`;
+                    if (['product_option', 'shipping'].includes(type)) { const first = split((field.options || [])[0] || 'Choose an option'); return `<span class="webform-preview-control">${escapeHtml(first.name)}${first.price ? ' · +' + money(first.price) : ''} ▾</span>`; }
+                    if (type === 'quantity') return `<span class="webform-preview-control fo-prev-qty"><i>−</i>${escapeHtml(String(field.min || 1))}<i>+</i></span>`;
+                    if (type === 'donation') return `<span class="fo-prev-amounts">${[10, 25, 50, 100].map((amount, index) => `<i class="${index === 2 ? 'is-on' : ''}">${escapeHtml(field.currency_code || 'USD')} ${amount}</i>`).join('')}<i>Other</i></span>`;
+                    if (type === 'currency') return `<span class="webform-preview-control">${escapeHtml(field.currency_code || 'USD')} 0.00</span>`;
+                    if (type === 'calculation') return `<span class="fo-prev-calc"><code>${escapeHtml(field.formula || 'No formula yet')}</code><strong>0</strong></span>`;
                     return `<span class="webform-pro-field-preview">${escapeHtml(field.placeholder || label)}</span>`;
                 },
                 settings(field, panel, escapeHtml) {
