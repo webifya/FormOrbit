@@ -41,22 +41,37 @@
                 return elements[0].value || '';
             }
 
+            function rulePasses(rule) {
+                const actual = fieldValue(rule.field_id);
+                const expected = rule.value || '';
+                const a = actual.toLowerCase();
+                const e = expected.toLowerCase();
+                switch (rule.operator) {
+                    case 'not_equals': return actual !== expected;
+                    case 'contains': return a.includes(e);
+                    case 'not_contains': return !e || !a.includes(e);
+                    case 'starts_with': return a.startsWith(e);
+                    case 'ends_with': return a.endsWith(e);
+                    case 'greater_than': return actual !== '' && Number(actual) > Number(expected);
+                    case 'less_than': return actual !== '' && Number(actual) < Number(expected);
+                    case 'not_empty': return actual !== '';
+                    case 'empty': return actual === '';
+                    default: return actual === expected;
+                }
+            }
+
             function applyConditions() {
                 root.querySelectorAll('[data-condition]').forEach(function (field) {
                     let condition;
                     try { condition = JSON.parse(field.dataset.condition); } catch (error) { return; }
-                    const actual = fieldValue(condition.field_id);
-                    const expected = condition.value || '';
-                    let visible = actual === expected;
-                    if (condition.operator === 'not_equals') visible = actual !== expected;
-                    if (condition.operator === 'contains') visible = actual.toLowerCase().includes(expected.toLowerCase());
-                    if (condition.operator === 'starts_with') visible = actual.toLowerCase().startsWith(expected.toLowerCase());
-                    if (condition.operator === 'ends_with') visible = actual.toLowerCase().endsWith(expected.toLowerCase());
-                    if (condition.operator === 'greater_than') visible = Number(actual) > Number(expected);
-                    if (condition.operator === 'less_than') visible = Number(actual) < Number(expected);
-                    if (condition.operator === 'not_empty') visible = actual !== '';
-                    if (condition.operator === 'empty') visible = actual === '';
+                    const rules = (Array.isArray(condition.rules) && condition.rules.length ? condition.rules : [condition]).filter(rule => rule && rule.field_id);
+                    if (!rules.length) return;
+                    const results = rules.map(rulePasses);
+                    let visible = condition.match === 'any' ? results.includes(true) : !results.includes(false);
+                    if (condition.action === 'hide') visible = !visible;
+                    if (field.hidden === !visible) return;
                     field.hidden = !visible;
+                    field.classList.toggle('is-revealed', visible);
                     field.querySelectorAll('input,select,textarea').forEach(element => element.disabled = !visible);
                 });
             }

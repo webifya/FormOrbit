@@ -50,3 +50,39 @@ if (!function_exists('formorbit_match_priced_option')) {
         return null;
     }
 }
+
+/**
+ * Normalise a field condition into a list of rules. 6.x stored one rule on the condition itself;
+ * 7.0 adds `rules`, `match` (all|any) and `action` (show|hide) while keeping the first rule mirrored.
+ */
+function formorbit_condition_rules($condition) {
+    $rules = array();
+    $source = !empty($condition['rules']) && is_array($condition['rules']) ? $condition['rules'] : array($condition);
+    foreach ($source as $rule) {
+        if (!is_array($rule) || empty($rule['field_id'])) continue;
+        $rules[] = array('field_id' => (string) $rule['field_id'], 'operator' => (string) ($rule['operator'] ?? 'equals'), 'value' => (string) ($rule['value'] ?? ''));
+    }
+    return $rules;
+}
+
+function formorbit_sanitize_condition($condition, $allowed_operators) {
+    $condition = is_array($condition) ? $condition : array();
+    $rules = array();
+    foreach (array_slice(formorbit_condition_rules($condition), 0, 10) as $rule) {
+        $rules[] = array(
+            'field_id' => sanitize_key($rule['field_id']),
+            'operator' => in_array($rule['operator'], $allowed_operators, true) ? $rule['operator'] : 'equals',
+            'value' => sanitize_text_field($rule['value']),
+        );
+    }
+    $first = $rules[0] ?? array('field_id' => '', 'operator' => 'equals', 'value' => '');
+    return array(
+        'enabled' => !empty($condition['enabled']),
+        'action' => ($condition['action'] ?? 'show') === 'hide' ? 'hide' : 'show',
+        'match' => ($condition['match'] ?? 'all') === 'any' ? 'any' : 'all',
+        'field_id' => $first['field_id'],
+        'operator' => $first['operator'],
+        'value' => $first['value'],
+        'rules' => $rules,
+    );
+}

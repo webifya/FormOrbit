@@ -13,12 +13,13 @@
     function refresh() {
         $('.formorbit-editor-actions').remove();
         const alignment = $('#webform-submit-alignment').val() || 'center';
-        $('<div class="formorbit-editor-actions"><button type="button" class="button button-primary"></button></div>').css('text-align', alignment === 'full' ? 'center' : alignment).find('button').text($('#webform-submit-label').val() || 'Submit').end().appendTo('.webform-canvas-panel');
+        $('<div class="formorbit-editor-actions"><button type="button" class="button button-primary"></button></div>').css('text-align', alignment === 'full' ? 'center' : alignment).find('button').text($('#webform-submit-label').val() || 'Submit').end().insertAfter('#webform-canvas');
+        $('.formorbit-editor-actions').attr('data-align', alignment).find('button').css({ background: $('#webform-accent-color').val() || '', borderColor: $('#webform-accent-color').val() || '', color: $('#webform-button-text-color').val() || '' });
         $('.webform-live-preview-actions').css('justify-content', {left:'flex-start', center:'center', right:'flex-end'}[alignment] || 'center');
     }
     const canvas = document.getElementById('webform-canvas');
     if (canvas) new MutationObserver(refresh).observe(canvas, {childList:true});
-    $(document).on('input change', '#webform-submit-alignment,#webform-submit-label', refresh);
+    $(document).on('input change', '#webform-submit-alignment,#webform-submit-label,#webform-accent-color,#webform-button-text-color', refresh);
     function colors() { $('input[type=color]:not([data-hex-ready])').each(function () {
         const input = $(this);
         input.attr('data-hex-ready', '1');

@@ -3,6 +3,8 @@
 defined('ABSPATH') || exit; // FormOrbit administration.
 
 class Webform_Admin {
+    use FormOrbit_Admin_Screens;
+
     public function __construct() {
         add_action('admin_menu', array($this, 'menu'));
         add_action('admin_init', array($this, 'redirect_legacy_pages'));
@@ -11,6 +13,8 @@ class Webform_Admin {
         add_action('wp_ajax_webform_delete_form', array($this, 'delete_form'));
         add_action('wp_ajax_formorbit_save_form', array($this, 'save_form'));
         add_action('wp_ajax_formorbit_delete_form', array($this, 'delete_form'));
+        add_action('wp_ajax_formorbit_autosave_form', array($this, 'autosave_form'));
+        add_action('wp_ajax_formorbit_discard_autosave', array($this, 'discard_autosave'));
         add_action('admin_post_webform_restore_form', array($this, 'restore_form'));
         add_action('admin_post_webform_permanently_delete_form', array($this, 'permanently_delete_form'));
         add_action('admin_post_webform_duplicate_form', array($this, 'duplicate_form'));
@@ -26,6 +30,9 @@ class Webform_Admin {
         add_action('admin_post_formorbit_save_global_settings', array($this, 'save_global_settings'));
         add_action('admin_post_formorbit_import', array($this, 'import_form'));
         add_action('admin_post_formorbit_dismiss_review', array($this, 'dismiss_review'));
+        add_action('admin_post_formorbit_entries_bulk', array($this, 'entries_bulk'));
+        add_action('admin_post_formorbit_entry_star', array($this, 'entry_star'));
+        add_action('admin_post_formorbit_entry_note', array($this, 'entry_note'));
         add_action('admin_head', array($this, 'suppress_editor_notices'), 1);
         add_action('admin_notices', array($this, 'review_notice'));
         add_filter('admin_title', array($this, 'builder_admin_title'), 20, 2);
@@ -134,116 +141,9 @@ class Webform_Admin {
         )));
     }
 
-    public function forms_page() {
-        if (!current_user_can('manage_options')) {
-            return;
-        }
-        $current_view = isset($_GET['form_status']) && sanitize_key(wp_unslash($_GET['form_status'])) === 'trash' ? 'trash' : 'all';
-        $post_counts = wp_count_posts('webform_form');
-        $active_count = absint($post_counts->publish ?? 0) + absint($post_counts->draft ?? 0);
-        $trash_count = absint($post_counts->trash ?? 0);
-        $forms = get_posts(array('post_type' => 'webform_form', 'posts_per_page' => -1, 'post_status' => $current_view === 'trash' ? 'trash' : array('publish', 'draft'), 'orderby' => 'modified', 'order' => 'DESC'));
-        $embed_counts = $this->embed_counts();
-        ?>
-        <div class="wrap webform-wrap">
-            <div class="webform-page-head">
-                <div><h1><?php esc_html_e('FormOrbit', 'formorbit'); ?></h1><p><?php esc_html_e('Build and manage forms without code.', 'formorbit'); ?></p></div>
-                <a class="button button-primary webform-create-button" href="<?php echo esc_url(admin_url('admin.php?page=formorbit-builder')); ?>"><svg class="webform-button-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M9 3h2v6h6v2h-6v6H9v-6H3V9h6z"></path></svg><?php esc_html_e('Create form', 'formorbit'); ?></a>
-            </div>
-            <div class="webform-card webform-list-card">
-                <div class="webform-list-toolbar">
-                    <nav class="webform-list-tabs" aria-label="<?php esc_attr_e('Form views', 'formorbit'); ?>">
-                        <a href="<?php echo esc_url(admin_url('admin.php?page=formorbit')); ?>" class="<?php echo $current_view === 'all' ? 'is-active' : ''; ?>"><span class="dashicons dashicons-feedback"></span><?php esc_html_e('All forms', 'formorbit'); ?><strong><?php echo esc_html($active_count); ?></strong></a>
-                        <a href="<?php echo esc_url(admin_url('admin.php?page=formorbit&form_status=trash')); ?>" class="<?php echo $current_view === 'trash' ? 'is-active' : ''; ?>"><span class="dashicons dashicons-trash"></span><?php esc_html_e('Trash', 'formorbit'); ?><strong><?php echo esc_html($trash_count); ?></strong></a>
-                    </nav>
-                    <?php if ($forms) : ?><label class="webform-list-search"><span class="dashicons dashicons-search"></span><span class="screen-reader-text"><?php esc_html_e('Search forms', 'formorbit'); ?></span><input type="search" id="webform-form-search" placeholder="<?php esc_attr_e('Search forms…', 'formorbit'); ?>" autocomplete="off"></label><?php endif; ?>
-                </div>
-                <?php if (!$forms) : ?>
-                    <div class="webform-empty"><span class="dashicons <?php echo $current_view === 'trash' ? 'dashicons-trash' : 'dashicons-feedback'; ?>"></span><h2><?php echo $current_view === 'trash' ? esc_html__('Trash is empty', 'formorbit') : esc_html__('Create your first form', 'formorbit'); ?></h2><p><?php echo $current_view === 'trash' ? esc_html__('Deleted forms will appear here until they are restored or permanently removed.', 'formorbit') : esc_html__('Add fields, arrange pages, and publish it with a shortcode.', 'formorbit'); ?></p></div>
-                <?php else : ?>
-                    <div class="webform-list-table-wrap"><table class="wp-list-table widefat fixed table-view-list webform-forms-table"><thead><tr>
-                        <th class="column-primary"><?php esc_html_e('Form', 'formorbit'); ?></th><th class="column-shortcode"><?php esc_html_e('Shortcode', 'formorbit'); ?></th><th class="column-number"><?php esc_html_e('Entries', 'formorbit'); ?></th><th class="column-number"><?php esc_html_e('Embeds', 'formorbit'); ?></th><th class="column-status"><?php esc_html_e('Status', 'formorbit'); ?></th><th class="column-date"><?php esc_html_e('Created', 'formorbit'); ?></th><th class="column-date"><?php esc_html_e('Updated', 'formorbit'); ?></th>
-                    </tr></thead><tbody>
-                    <?php foreach ($forms as $form) : ?>
-                        <?php $edit_url = admin_url('admin.php?page=formorbit-builder&form_id=' . $form->ID); $preview_url = wp_nonce_url(add_query_arg('formorbit_preview', $form->ID, home_url('/')), 'webform_preview_' . $form->ID); $schema = (array) get_post_meta($form->ID, '_webform_schema', true); $stage_count = max(1, count($schema)); $shortcode = '[formorbit id="' . $form->ID . '"]'; ?>
-                        <tr data-form-title="<?php echo esc_attr(strtolower($form->post_title . ' ' . $form->ID)); ?>">
-                            <td class="column-primary" data-colname="<?php esc_attr_e('Form', 'formorbit'); ?>"><div class="webform-form-cell"><span class="webform-form-icon"><span class="dashicons dashicons-feedback"></span></span><div class="webform-form-summary"><strong class="webform-form-title"><?php if ($current_view === 'trash') : ?><?php echo esc_html($form->post_title); ?><?php else : ?><a class="row-title" href="<?php echo esc_url($edit_url); ?>"><?php echo esc_html($form->post_title); ?></a><a class="webform-title-preview" href="<?php echo esc_url($preview_url); ?>" target="_blank" rel="noopener noreferrer" title="<?php esc_attr_e('Preview form', 'formorbit'); ?>" aria-label="<?php esc_attr_e('Preview form', 'formorbit'); ?>"><span class="dashicons dashicons-visibility" aria-hidden="true"></span></a><?php endif; ?></strong><small><?php echo esc_html(sprintf(_n('ID %1$d · %2$d page', 'ID %1$d · %2$d pages', $stage_count, 'formorbit'), $form->ID, $stage_count)); ?></small>
-                                <?php if ($current_view === 'trash') : ?>
-                                    <div class="row-actions"><span><a href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=formorbit_restore_form&form_id=' . $form->ID), 'webform_restore_' . $form->ID)); ?>"><span class="dashicons dashicons-undo"></span><?php esc_html_e('Restore', 'formorbit'); ?></a></span><span class="delete"><a onclick="return confirm('<?php echo esc_js(__('Permanently delete this form and all of its entries?', 'formorbit')); ?>')" href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=formorbit_permanently_delete_form&form_id=' . $form->ID), 'webform_permanently_delete_' . $form->ID)); ?>"><span class="dashicons dashicons-trash"></span><?php esc_html_e('Delete permanently', 'formorbit'); ?></a></span></div>
-                                <?php else : ?>
-                                    <div class="row-actions"><span><a href="<?php echo esc_url($edit_url); ?>"><span class="dashicons dashicons-edit"></span><?php esc_html_e('Edit', 'formorbit'); ?></a></span><span><a href="<?php echo esc_url(add_query_arg('panel', 'confirmation', $edit_url)); ?>"><span class="dashicons dashicons-admin-generic"></span><?php esc_html_e('Settings', 'formorbit'); ?></a></span><span><a href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=formorbit_duplicate_form&form_id=' . $form->ID), 'webform_duplicate_' . $form->ID)); ?>"><span class="dashicons dashicons-admin-page"></span><?php esc_html_e('Duplicate', 'formorbit'); ?></a></span><span class="trash"><button type="button" class="button-link-delete webform-delete" data-id="<?php echo esc_attr($form->ID); ?>"><span class="dashicons dashicons-trash"></span><?php esc_html_e('Trash', 'formorbit'); ?></button></span></div>
-                                <?php endif; ?>
-                                </div></div>
-                                <button type="button" class="toggle-row"><span class="screen-reader-text"><?php esc_html_e('Show more details', 'formorbit'); ?></span></button>
-                            </td>
-                            <td data-colname="<?php esc_attr_e('Shortcode', 'formorbit'); ?>"><span class="webform-shortcode"><code><?php echo esc_html($shortcode); ?></code><button type="button" class="webform-copy-shortcode" data-shortcode="<?php echo esc_attr($shortcode); ?>" title="<?php esc_attr_e('Copy shortcode', 'formorbit'); ?>" aria-label="<?php esc_attr_e('Copy shortcode', 'formorbit'); ?>"><span class="dashicons dashicons-admin-page"></span></button></span></td>
-                            <td data-colname="<?php esc_attr_e('Entries', 'formorbit'); ?>"><a class="webform-count-link" href="<?php echo esc_url(admin_url('admin.php?page=formorbit-entries&form_id=' . $form->ID)); ?>"><?php echo esc_html($this->entry_count($form->ID)); ?></a></td>
-                            <td data-colname="<?php esc_attr_e('Embeds', 'formorbit'); ?>"><span class="webform-count-value"><?php echo esc_html($embed_counts[$form->ID] ?? 0); ?></span></td>
-                            <td data-colname="<?php esc_attr_e('Status', 'formorbit'); ?>"><span class="webform-status webform-status-<?php echo esc_attr($form->post_status); ?>"><?php echo esc_html($form->post_status === 'trash' ? __('Trashed', 'formorbit') : ($form->post_status === 'publish' ? __('Published', 'formorbit') : __('Draft', 'formorbit'))); ?></span></td>
-                            <td data-colname="<?php esc_attr_e('Created', 'formorbit'); ?>" title="<?php echo esc_attr(get_the_date('c', $form)); ?>"><span class="webform-date"><?php echo esc_html(get_the_date('M j, Y', $form)); ?></span></td>
-                            <td data-colname="<?php esc_attr_e('Updated', 'formorbit'); ?>" title="<?php echo esc_attr(get_the_modified_date('c', $form)); ?>"><span class="webform-date"><?php echo esc_html(get_the_modified_date('M j, Y', $form)); ?></span></td>
-                        </tr>
-                    <?php endforeach; ?>
-                    <tr class="webform-no-search-results" hidden><td colspan="7"><span class="dashicons dashicons-search"></span><strong><?php esc_html_e('No matching forms', 'formorbit'); ?></strong><small><?php esc_html_e('Try another form name or ID.', 'formorbit'); ?></small></td></tr>
-                    </tbody></table></div>
-                <?php endif; ?>
-            </div>
-        </div>
-        <?php
-    }
-
     private function entry_count($form_id) {
         $query = new WP_Query(array('post_type' => 'webform_entry', 'post_status' => 'private', 'posts_per_page' => 1, 'fields' => 'ids', 'meta_query' => array('relation' => 'AND', array('key' => '_webform_form_id', 'value' => $form_id), array('relation' => 'OR', array('key' => '_webform_entry_status', 'compare' => 'NOT EXISTS'), array('key' => '_webform_entry_status', 'value' => 'submitted')))));
         return $query->found_posts;
-    }
-
-    public function analytics_page() {
-        if (!current_user_can('manage_options')) return;
-        $days = isset($_GET['range']) ? absint($_GET['range']) : 30;
-        if (!in_array($days, array(7, 30, 90, 365), true)) $days = 30;
-        $form_filter = isset($_GET['form_id']) ? absint($_GET['form_id']) : 0;
-        $forms = get_posts(array('post_type' => 'webform_form', 'post_status' => array('publish', 'draft'), 'posts_per_page' => -1, 'orderby' => 'title', 'order' => 'ASC'));
-        $start = strtotime('-' . ($days - 1) . ' days', current_time('timestamp'));
-        $daily = array();
-        $by_form = array();
-        $totals = array('views' => 0, 'visitors' => 0, 'clicks' => 0, 'submissions' => 0);
-        for ($offset = 0; $offset < $days; $offset++) {
-            $date = wp_date('Y-m-d', $start + $offset * DAY_IN_SECONDS);
-            $daily[$date] = array('views' => 0, 'visitors' => 0, 'clicks' => 0, 'submissions' => 0);
-        }
-        $months = array_unique(array_map(function ($date) { return substr($date, 0, 7); }, array_keys($daily)));
-        foreach ($months as $month) {
-            $stored = (array) get_option('formorbit_analytics_' . str_replace('-', '_', $month), array());
-            foreach ($stored as $date => $form_rows) {
-                if (!isset($daily[$date])) continue;
-                foreach ((array) $form_rows as $form_id => $metrics) {
-                    $form_id = absint($form_id);
-                    if ($form_filter && $form_filter !== $form_id) continue;
-                    if (!isset($by_form[$form_id])) $by_form[$form_id] = array('views' => 0, 'visitors' => 0, 'clicks' => 0, 'submissions' => 0);
-                    foreach (array_keys($totals) as $metric) {
-                        $value = absint($metrics[$metric] ?? 0);
-                        $daily[$date][$metric] += $value;
-                        $by_form[$form_id][$metric] += $value;
-                        $totals[$metric] += $value;
-                    }
-                }
-            }
-        }
-        $conversion = $totals['views'] ? round($totals['submissions'] / $totals['views'] * 100, 1) : 0;
-        ?>
-        <div class="wrap webform-wrap webform-analytics-wrap">
-            <div class="webform-page-head"><div><h1><?php esc_html_e('Analytics & Reporting', 'formorbit'); ?></h1><p><?php esc_html_e('Understand form visibility, engagement, and submission performance.', 'formorbit'); ?></p></div></div>
-            <form class="webform-analytics-filters" method="get"><input type="hidden" name="page" value="formorbit-analytics"><label><?php esc_html_e('Date range', 'formorbit'); ?><select name="range"><?php foreach (array(7 => __('Last 7 days', 'formorbit'), 30 => __('Last 30 days', 'formorbit'), 90 => __('Last 90 days', 'formorbit'), 365 => __('Last year', 'formorbit')) as $value => $label) : ?><option value="<?php echo esc_attr($value); ?>" <?php selected($days, $value); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select></label><label><?php esc_html_e('Form', 'formorbit'); ?><select name="form_id"><option value="0"><?php esc_html_e('All forms', 'formorbit'); ?></option><?php foreach ($forms as $form) : ?><option value="<?php echo esc_attr($form->ID); ?>" <?php selected($form_filter, $form->ID); ?>><?php echo esc_html($form->post_title); ?></option><?php endforeach; ?></select></label><button class="button button-primary"><?php esc_html_e('Apply filters', 'formorbit'); ?></button></form>
-            <div class="webform-analytics-cards">
-                <?php foreach (array('views' => array(__('Form views', 'formorbit'), 'dashicons-visibility'), 'visitors' => array(__('Unique visitors', 'formorbit'), 'dashicons-groups'), 'clicks' => array(__('Engaged visitors', 'formorbit'), 'dashicons-marker'), 'submissions' => array(__('Submissions', 'formorbit'), 'dashicons-yes-alt')) as $key => $card) : ?><article><span class="dashicons <?php echo esc_attr($card[1]); ?>"></span><small><?php echo esc_html($card[0]); ?></small><strong><?php echo esc_html(number_format_i18n($totals[$key])); ?></strong></article><?php endforeach; ?>
-                <article><span class="dashicons dashicons-chart-line"></span><small><?php esc_html_e('View conversion', 'formorbit'); ?></small><strong><?php echo esc_html($conversion); ?>%</strong></article>
-            </div>
-            <div class="webform-analytics-grid">
-                <section class="webform-card"><h2><?php esc_html_e('Performance by form', 'formorbit'); ?></h2><div class="webform-analytics-table-wrap"><table class="widefat striped"><thead><tr><th><?php esc_html_e('Form', 'formorbit'); ?></th><th><?php esc_html_e('Views', 'formorbit'); ?></th><th><?php esc_html_e('Visitors', 'formorbit'); ?></th><th><?php esc_html_e('Engaged', 'formorbit'); ?></th><th><?php esc_html_e('Submissions', 'formorbit'); ?></th><th><?php esc_html_e('Conversion', 'formorbit'); ?></th></tr></thead><tbody><?php if (!$by_form) : ?><tr><td colspan="6"><?php esc_html_e('Analytics will appear after visitors view and interact with your forms.', 'formorbit'); ?></td></tr><?php else : foreach ($by_form as $form_id => $metrics) : ?><tr><td><a href="<?php echo esc_url(admin_url('admin.php?page=formorbit-builder&form_id=' . $form_id)); ?>"><?php echo esc_html(get_the_title($form_id) ?: sprintf(__('Form #%d', 'formorbit'), $form_id)); ?></a></td><td><?php echo esc_html(number_format_i18n($metrics['views'])); ?></td><td><?php echo esc_html(number_format_i18n($metrics['visitors'])); ?></td><td><?php echo esc_html(number_format_i18n($metrics['clicks'])); ?></td><td><?php echo esc_html(number_format_i18n($metrics['submissions'])); ?></td><td><?php echo esc_html($metrics['views'] ? round($metrics['submissions'] / $metrics['views'] * 100, 1) : 0); ?>%</td></tr><?php endforeach; endif; ?></tbody></table></div></section>
-                <section class="webform-card"><h2><?php esc_html_e('Daily activity', 'formorbit'); ?></h2><div class="webform-analytics-table-wrap"><table class="widefat striped"><thead><tr><th><?php esc_html_e('Date', 'formorbit'); ?></th><th><?php esc_html_e('Views', 'formorbit'); ?></th><th><?php esc_html_e('Engaged', 'formorbit'); ?></th><th><?php esc_html_e('Submissions', 'formorbit'); ?></th></tr></thead><tbody><?php foreach (array_reverse($daily, true) as $date => $metrics) : ?><tr><td><?php echo esc_html(wp_date(get_option('date_format'), strtotime($date))); ?></td><td><?php echo esc_html(number_format_i18n($metrics['views'])); ?></td><td><?php echo esc_html(number_format_i18n($metrics['clicks'])); ?></td><td><?php echo esc_html(number_format_i18n($metrics['submissions'])); ?></td></tr><?php endforeach; ?></tbody></table></div></section>
-            </div><p class="description"><?php esc_html_e('Unique visitors are counted once per browser session for each form. Engagement records the first field interaction. Tracking begins with this release and stores aggregate counts only.', 'formorbit'); ?></p>
-        </div>
-        <?php
     }
 
     private function embed_counts() {
@@ -287,18 +187,37 @@ class Webform_Admin {
         $shortcode = $form_id ? '[formorbit id="' . $form_id . '"]' : '';
         $php_embed = $form_id ? "<?php echo do_shortcode( '[formorbit id=\"" . $form_id . "\"]' ); ?>" : '';
         ?>
-        <div class="wrap webform-wrap webform-builder-wrap">
-            <div class="webform-page-head">
-                <div><h1><?php echo $form ? esc_html__('Edit form', 'formorbit') : esc_html__('Create form', 'formorbit'); ?></h1><p><?php esc_html_e('Drag fields into a page, then select a field to configure it.', 'formorbit'); ?></p></div>
-                <div class="webform-editor-actions">
-                    <span id="webform-save-status"></span>
-                    <div class="webform-history-actions" role="group" aria-label="<?php esc_attr_e('Edit history', 'formorbit'); ?>"><button type="button" class="button" id="webform-undo" disabled title="<?php esc_attr_e('Undo last change', 'formorbit'); ?>" aria-label="<?php esc_attr_e('Undo last change', 'formorbit'); ?>"><span class="dashicons dashicons-undo" aria-hidden="true"></span></button><button type="button" class="button" id="webform-redo" disabled title="<?php esc_attr_e('Redo last change', 'formorbit'); ?>" aria-label="<?php esc_attr_e('Redo last change', 'formorbit'); ?>"><span class="dashicons dashicons-redo" aria-hidden="true"></span></button></div>
-                    <button type="button" class="button webform-embed-trigger" id="webform-open-embed" aria-haspopup="dialog" aria-controls="webform-embed-panel"<?php echo $form_id ? '' : ' hidden'; ?>><span class="dashicons dashicons-editor-code" aria-hidden="true"></span><?php esc_html_e('Embed', 'formorbit'); ?></button>
-                    <button type="button" class="button webform-live-preview-trigger" id="webform-open-preview"><span class="dashicons dashicons-visibility" aria-hidden="true"></span><?php esc_html_e('Preview', 'formorbit'); ?></button>
-                    <button type="button" class="button button-primary button-hero" id="webform-save"><?php esc_html_e('Save form', 'formorbit'); ?></button>
+        <?php $icon = array('FormOrbit_UI', 'icon'); $form_status = $form ? $form->post_status : 'publish'; $autosave = $form ? get_post_meta($form_id, '_formorbit_autosave', true) : array(); $autosave = is_array($autosave) && !empty($autosave['time']) && $form && (int) $autosave['time'] > (int) get_post_modified_time('U', true, $form) ? $autosave : array(); ?>
+        <div class="wrap webform-wrap webform-builder-wrap fo-builder-app">
+            <header class="fo-builder-top">
+                <div class="fo-bt-left">
+                    <a class="fo-icon-btn" href="<?php echo esc_url(admin_url('admin.php?page=formorbit')); ?>" data-fo-tip="<?php esc_attr_e('All forms', 'formorbit'); ?>" data-fo-tip-pos="bottom" aria-label="<?php esc_attr_e('Back to all forms', 'formorbit'); ?>"><?php echo $icon('arrow-left'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
+                    <span class="fo-bt-sep" aria-hidden="true"></span>
+                    <div class="fo-bt-title">
+                        <label class="screen-reader-text" for="webform-name"><?php esc_html_e('Form name', 'formorbit'); ?></label>
+                        <input id="webform-name" class="fo-title-input" value="<?php echo esc_attr($form ? $form->post_title : __('Untitled form', 'formorbit')); ?>" autocomplete="off" spellcheck="false">
+                        <span id="webform-save-status" data-state="<?php echo $form ? 'saved' : 'new'; ?>" aria-live="polite"><?php echo $form ? ($form_status === 'draft' ? esc_html__('Draft', 'formorbit') : esc_html__('Published', 'formorbit')) : esc_html__('Not saved yet', 'formorbit'); ?></span>
+                    </div>
                 </div>
-            </div>
+                <div class="fo-bt-center">
+                    <div class="webform-device-switcher fo-segment" role="group" aria-label="<?php esc_attr_e('Canvas width', 'formorbit'); ?>"><button type="button" class="is-active" data-device="desktop" data-fo-tip="<?php esc_attr_e('Desktop', 'formorbit'); ?>" data-fo-tip-pos="bottom" aria-label="<?php esc_attr_e('Desktop width', 'formorbit'); ?>"><?php echo $icon('desktop'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button><button type="button" data-device="tablet" data-fo-tip="<?php esc_attr_e('Tablet', 'formorbit'); ?>" data-fo-tip-pos="bottom" aria-label="<?php esc_attr_e('Tablet width', 'formorbit'); ?>"><?php echo $icon('tablet'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button><button type="button" data-device="mobile" data-fo-tip="<?php esc_attr_e('Mobile', 'formorbit'); ?>" data-fo-tip-pos="bottom" aria-label="<?php esc_attr_e('Mobile width', 'formorbit'); ?>"><?php echo $icon('mobile'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button></div>
+                </div>
+                <div class="fo-bt-right webform-editor-actions">
+                    <div class="webform-history-actions" role="group" aria-label="<?php esc_attr_e('Edit history', 'formorbit'); ?>"><button type="button" class="fo-icon-btn" id="webform-undo" disabled data-fo-tip="<?php esc_attr_e('Undo (Ctrl+Z)', 'formorbit'); ?>" data-fo-tip-pos="bottom" aria-label="<?php esc_attr_e('Undo', 'formorbit'); ?>"><?php echo $icon('undo'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button><button type="button" class="fo-icon-btn" id="webform-redo" disabled data-fo-tip="<?php esc_attr_e('Redo (Ctrl+Shift+Z)', 'formorbit'); ?>" data-fo-tip-pos="bottom" aria-label="<?php esc_attr_e('Redo', 'formorbit'); ?>"><?php echo $icon('redo'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button></div>
+                    <button type="button" class="fo-icon-btn" id="fo-fullscreen" aria-pressed="false" data-fo-tip="<?php esc_attr_e('Full screen', 'formorbit'); ?>" data-fo-tip-pos="bottom" aria-label="<?php esc_attr_e('Toggle full screen', 'formorbit'); ?>"><?php echo $icon('expand'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
+                    <span class="fo-bt-sep" aria-hidden="true"></span>
+                    <button type="button" class="button webform-embed-trigger" id="webform-open-embed" aria-haspopup="dialog" aria-controls="webform-embed-panel"<?php echo $form_id ? '' : ' hidden'; ?>><?php echo $icon('code'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e('Embed', 'formorbit'); ?></button>
+                    <button type="button" class="button webform-live-preview-trigger" id="webform-open-preview"><?php echo $icon('eye'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e('Preview', 'formorbit'); ?></button>
+                    <div class="fo-save-group">
+                        <label class="screen-reader-text" for="webform-status"><?php esc_html_e('Visibility', 'formorbit'); ?></label>
+                        <select id="webform-status" class="fo-status-select"><option value="publish" <?php selected($form_status, 'publish'); ?>><?php esc_html_e('Live', 'formorbit'); ?></option><option value="draft" <?php selected($form_status, 'draft'); ?>><?php esc_html_e('Draft', 'formorbit'); ?></option></select>
+                        <button type="button" class="button button-primary" id="webform-save"><?php echo $form_status === 'draft' ? esc_html__('Save draft', 'formorbit') : esc_html__('Publish', 'formorbit'); ?></button>
+                    </div>
+                </div>
+            </header>
             <input type="hidden" id="webform-id" value="<?php echo esc_attr($form_id); ?>">
+            <input type="hidden" id="webform-modified" value="<?php echo esc_attr($form ? (int) get_post_modified_time('U', true, $form) : 0); ?>">
+            <input type="hidden" id="webform-autosave" value="<?php echo esc_attr($autosave ? wp_json_encode(array('time' => (int) $autosave['time'], 'name' => $autosave['name'] ?? '', 'schema' => $autosave['schema'] ?? array())) : ''); ?>">
             <input type="hidden" id="webform-schema" value="<?php echo esc_attr(wp_json_encode($schema ? $schema : array())); ?>">
             <input type="hidden" id="webform-settings" value="<?php echo esc_attr(wp_json_encode($settings ? $settings : array())); ?>">
             <section id="webform-embed-panel" class="webform-editor-embed-modal" hidden aria-hidden="true">
@@ -324,13 +243,11 @@ class Webform_Admin {
                     <footer class="webform-editor-embed-footer"><span class="dashicons dashicons-info-outline" aria-hidden="true"></span><?php esc_html_e('Save the form before copying to ensure the embed code uses the latest form ID.', 'formorbit'); ?></footer>
                 </div>
             </section>
-            <div class="webform-name-row">
-                <label for="webform-name"><?php esc_html_e('Form name', 'formorbit'); ?></label>
-                <input id="webform-name" class="regular-text" value="<?php echo esc_attr($form ? $form->post_title : __('Untitled form', 'formorbit')); ?>">
-            </div>
             <div class="webform-builder">
-                <aside class="webform-field-picker" id="webform-field-picker" aria-hidden="true">
-                    <div class="webform-field-picker-backdrop"></div><div class="webform-field-picker-dialog"><div class="webform-field-picker-head"><div><h2><?php esc_html_e('Add a field', 'formorbit'); ?></h2><p><?php esc_html_e('Choose a field to add to the current page.', 'formorbit'); ?></p></div><button type="button" class="webform-field-picker-close" aria-label="<?php esc_attr_e('Close field picker', 'formorbit'); ?>">×</button></div>
+                <aside class="webform-field-picker fo-library" id="webform-field-picker" aria-label="<?php esc_attr_e('Field library', 'formorbit'); ?>">
+                    <div class="webform-field-picker-backdrop"></div><div class="webform-field-picker-dialog"><div class="webform-field-picker-head"><div><h2><?php esc_html_e('Fields', 'formorbit'); ?></h2><p><?php esc_html_e('Click or drag a field onto the form.', 'formorbit'); ?></p></div><button type="button" class="webform-field-picker-close" aria-label="<?php esc_attr_e('Close field library', 'formorbit'); ?>">×</button></div>
+                    <label class="fo-search fo-library-search"><?php echo $icon('search'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><span class="screen-reader-text"><?php esc_html_e('Search fields', 'formorbit'); ?></span><input type="search" id="fo-field-search" placeholder="<?php esc_attr_e('Search fields', 'formorbit'); ?>" autocomplete="off"><kbd>/</kbd></label>
+                    <p class="fo-library-empty" id="fo-field-search-empty" hidden><?php esc_html_e('No fields match your search.', 'formorbit'); ?></p>
                     <div id="webform-palette" class="webform-palette">
                         <?php
                         $standard_fields = array(
@@ -373,7 +290,7 @@ class Webform_Admin {
                             echo '<section class="webform-palette-section"><h3>' . esc_html($group_label) . '</h3><div class="webform-palette-grid">';
                             foreach ($available as $type) {
                                 $rendered_types[] = $type;
-                                printf('<button type="button" class="webform-palette-item" data-type="%s"><span class="dashicons %s"></span><span>%s</span></button>', esc_attr($type), esc_attr($field_icons[$type] ?? 'dashicons-plus-alt2'), esc_html($fields[$type]));
+                                printf('<button type="button" class="webform-palette-item" draggable="true" data-type="%s"><span class="dashicons %s"></span><span>%s</span></button>', esc_attr($type), esc_attr($field_icons[$type] ?? 'dashicons-plus-alt2'), esc_html($fields[$type]));
                             }
                             echo '</div></section>';
                         }
@@ -390,7 +307,7 @@ class Webform_Admin {
                                 if (!$available_pro) continue;
                                 echo '<h4>' . esc_html($pro_group_label) . '</h4><div class="webform-palette-grid">';
                                 foreach ($available_pro as $type) {
-                                    printf('<button type="button" class="webform-palette-item" data-type="%s"><span class="dashicons %s"></span><span>%s</span></button>', esc_attr($type), esc_attr($field_icons[$type] ?? 'dashicons-plus-alt2'), esc_html($fields[$type]));
+                                    printf('<button type="button" class="webform-palette-item" draggable="true" data-type="%s"><span class="dashicons %s"></span><span>%s</span></button>', esc_attr($type), esc_attr($field_icons[$type] ?? 'dashicons-plus-alt2'), esc_html($fields[$type]));
                                 }
                                 echo '</div>';
                             }
@@ -401,8 +318,8 @@ class Webform_Admin {
                     </div>
                 </aside>
                 <main class="webform-canvas-panel">
-                    <div class="webform-stage-tabs"><div id="webform-stage-tabs"></div><div class="webform-canvas-tools"><div class="webform-device-switcher" aria-label="<?php esc_attr_e('Preview size', 'formorbit'); ?>"><button type="button" class="is-active" data-device="desktop" title="<?php esc_attr_e('Desktop preview', 'formorbit'); ?>"><span class="dashicons dashicons-desktop"></span></button><button type="button" data-device="tablet" title="<?php esc_attr_e('Tablet preview', 'formorbit'); ?>"><span class="dashicons dashicons-tablet"></span></button><button type="button" data-device="mobile" title="<?php esc_attr_e('Mobile preview', 'formorbit'); ?>"><span class="dashicons dashicons-smartphone"></span></button></div><button type="button" class="button button-primary webform-open-field-picker"><span class="dashicons dashicons-plus-alt2"></span><?php esc_html_e('Add field', 'formorbit'); ?></button><button class="button" id="webform-add-stage">+ <?php esc_html_e('Add page', 'formorbit'); ?></button></div></div>
-                    <div id="webform-canvas" class="webform-canvas"></div>
+                    <div class="webform-stage-tabs"><div id="webform-stage-tabs" role="tablist" aria-label="<?php esc_attr_e('Form pages', 'formorbit'); ?>"></div><div class="webform-canvas-tools"><button type="button" class="button webform-open-field-picker"><?php echo $icon('plus'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e('Add field', 'formorbit'); ?></button><button type="button" class="button" id="webform-add-stage"><?php echo $icon('layers'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e('Add page', 'formorbit'); ?></button></div></div>
+                    <div class="fo-canvas-scroll"><div id="webform-canvas" class="webform-canvas"></div></div>
                 </main>
                 <aside class="webform-properties">
                     <div class="webform-property-tabs"><button type="button" class="is-active" data-panel="field"><?php esc_html_e('Field', 'formorbit'); ?></button><button type="button" data-panel="confirmation"><?php esc_html_e('Confirmation', 'formorbit'); ?></button><?php do_action('webform_builder_property_tabs', $form_id, $settings); ?><button type="button" data-panel="access"><?php esc_html_e('Access', 'formorbit'); ?></button><button type="button" data-panel="style"><?php esc_html_e('Style', 'formorbit'); ?></button></div>
@@ -436,34 +353,6 @@ class Webform_Admin {
         <?php
     }
 
-    public function entries_page() {
-        if (!current_user_can('manage_options')) {
-            return;
-        }
-        $form_filter = isset($_GET['form_id']) ? absint($_GET['form_id']) : 0;
-        $paged = max(1, isset($_GET['paged']) ? absint($_GET['paged']) : 1);
-        $args = array('post_type' => 'webform_entry', 'post_status' => 'private', 'posts_per_page' => 25, 'paged' => $paged, 'orderby' => 'date', 'order' => 'DESC');
-        if ($form_filter) {
-            $args['meta_key'] = '_webform_form_id';
-            $args['meta_value'] = $form_filter;
-        }
-        $query = new WP_Query($args);
-        $entries = $query->posts;
-        $forms = get_posts(array('post_type' => 'webform_form', 'post_status' => 'publish', 'posts_per_page' => -1, 'orderby' => 'title', 'order' => 'ASC'));
-        ?>
-        <div class="wrap webform-wrap"><div class="webform-page-head"><div><h1><?php esc_html_e('Entries', 'formorbit'); ?></h1><p><?php esc_html_e('Review, filter, export, or remove submissions.', 'formorbit'); ?></p></div>
-        <a class="button" href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=formorbit_export_entries&form_id=' . $form_filter), 'webform_export_entries')); ?>"><?php esc_html_e('Export CSV', 'formorbit'); ?></a></div>
-        <form method="get" class="webform-entry-filter"><input type="hidden" name="page" value="formorbit-entries"><select name="form_id"><option value="0"><?php esc_html_e('All forms', 'formorbit'); ?></option><?php foreach ($forms as $form) : ?><option value="<?php echo esc_attr($form->ID); ?>" <?php selected($form_filter, $form->ID); ?>><?php echo esc_html($form->post_title); ?></option><?php endforeach; ?></select><button class="button"><?php esc_html_e('Filter', 'formorbit'); ?></button></form>
-        <div class="webform-card"><table class="widefat striped"><thead><tr><th><?php esc_html_e('Form', 'formorbit'); ?></th><th><?php esc_html_e('Status', 'formorbit'); ?></th><th><?php esc_html_e('Submitted data', 'formorbit'); ?></th><th><?php esc_html_e('Date', 'formorbit'); ?></th><th></th></tr></thead><tbody>
-        <?php if (!$entries) : ?><tr><td colspan="5"><?php esc_html_e('No entries yet.', 'formorbit'); ?></td></tr><?php endif; ?>
-        <?php foreach ($entries as $entry) : $data = get_post_meta($entry->ID, '_webform_data', true); $form_id = get_post_meta($entry->ID, '_webform_form_id', true); ?>
-            <tr><td><?php echo esc_html(get_the_title($form_id)); ?></td><td><?php $entry_status = get_post_meta($entry->ID, '_webform_entry_status', true) ?: 'submitted'; ?><span class="webform-entry-status webform-entry-status-<?php echo esc_attr($entry_status); ?>"><?php echo esc_html($entry_status === 'draft' ? __('Draft', 'formorbit') : __('Submitted', 'formorbit')); ?></span><?php do_action('formorbit_entry_status_badges', $entry->ID); ?></td><td><?php foreach ((array) $data as $key => $item) : $item = is_array($item) && isset($item['label']) ? $item : array('label' => $key, 'value' => $item); ?><div><strong><?php echo esc_html($item['label']); ?>:</strong> <?php echo esc_html(formorbit_display_value($item['value'])); ?></div><?php endforeach; ?></td><td><?php echo esc_html(get_the_date('', $entry)); ?></td><td><a class="button-link-delete" onclick="return confirm('<?php echo esc_js(__('Permanently delete this entry?', 'formorbit')); ?>')" href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=formorbit_delete_entry&entry_id=' . $entry->ID), 'webform_delete_entry_' . $entry->ID)); ?>"><?php esc_html_e('Delete', 'formorbit'); ?></a></td></tr>
-        <?php endforeach; ?>
-        </tbody></table></div>
-        <?php echo wp_kses_post((string) paginate_links(array('base' => add_query_arg('paged', '%#%'), 'format' => '', 'current' => $paged, 'total' => $query->max_num_pages, 'type' => 'list'))); ?></div>
-        <?php
-    }
-
     public function save_form() {
         check_ajax_referer('webform_admin', 'nonce');
         if (!current_user_can('manage_options')) {
@@ -488,7 +377,7 @@ class Webform_Admin {
         $postarr = array(
             'post_title' => sanitize_text_field(isset($_POST['name']) ? wp_unslash($_POST['name']) : ''),
             'post_type' => 'webform_form',
-            'post_status' => 'publish',
+            'post_status' => isset($_POST['status']) && sanitize_key(wp_unslash($_POST['status'])) === 'draft' ? 'draft' : 'publish',
         );
         if ($form_id) {
             $postarr['ID'] = $form_id;
@@ -522,7 +411,40 @@ class Webform_Admin {
             }
         }
         update_post_meta($form_id, '_webform_settings', $clean_settings);
-        wp_send_json_success(array('id' => $form_id, 'message' => __('Saved', 'formorbit'), 'shortcode' => '[formorbit id="' . $form_id . '"]'));
+        delete_post_meta($form_id, '_formorbit_autosave');
+        wp_send_json_success(array('id' => $form_id, 'message' => __('Saved', 'formorbit'), 'status' => get_post_status($form_id), 'shortcode' => '[formorbit id="' . $form_id . '"]'));
+    }
+
+    /**
+     * Server-side autosave. Stored beside the form so the live version is untouched until the user saves.
+     */
+    public function autosave_form() {
+        check_ajax_referer('webform_admin', 'nonce');
+        $form_id = isset($_POST['form_id']) ? absint($_POST['form_id']) : 0;
+        if (!$form_id || get_post_type($form_id) !== 'webform_form' || !current_user_can('manage_options') || !current_user_can('edit_post', $form_id)) {
+            wp_send_json_error(array('message' => __('Form not found or permission denied.', 'formorbit')), 403);
+        }
+        $schema = json_decode(isset($_POST['schema']) ? wp_unslash($_POST['schema']) : '[]', true);
+        $settings = json_decode(isset($_POST['settings']) ? wp_unslash($_POST['settings']) : '{}', true);
+        if (!is_array($schema) || !is_array($settings) || count($schema) > 20) {
+            wp_send_json_error(array('message' => __('Invalid form data.', 'formorbit')), 400);
+        }
+        update_post_meta($form_id, '_formorbit_autosave', array(
+            'time' => time(),
+            'user' => get_current_user_id(),
+            'name' => sanitize_text_field(isset($_POST['name']) ? wp_unslash($_POST['name']) : ''),
+            'schema' => $this->sanitize_schema($schema),
+        ));
+        wp_send_json_success(array('time' => time()));
+    }
+
+    public function discard_autosave() {
+        check_ajax_referer('webform_admin', 'nonce');
+        $form_id = isset($_POST['form_id']) ? absint($_POST['form_id']) : 0;
+        if ($form_id && get_post_type($form_id) === 'webform_form' && current_user_can('manage_options')) {
+            delete_post_meta($form_id, '_formorbit_autosave');
+        }
+        wp_send_json_success();
     }
 
     public function sanitize_decoded_setting($value) {
@@ -533,7 +455,7 @@ class Webform_Admin {
         $clean = array();
         $base_types = array('name', 'text', 'email', 'textarea', 'select', 'radio', 'checkbox', 'number', 'date', 'time', 'phone', 'url', 'file', 'consent', 'poll', 'quiz', 'rating', 'slider', 'hidden', 'html', 'captcha', 'heading');
         $allowed_types = array_unique(array_merge($base_types, apply_filters('webform_allowed_field_types', $base_types)));
-        $allowed_operators = array('equals', 'not_equals', 'contains', 'starts_with', 'ends_with', 'greater_than', 'less_than', 'not_empty', 'empty');
+        $allowed_operators = array('equals', 'not_equals', 'contains', 'not_contains', 'starts_with', 'ends_with', 'greater_than', 'less_than', 'not_empty', 'empty');
         $seen_ids = array();
         foreach ($schema as $stage_index => $stage) {
             $stage_id = sanitize_key($stage['id'] ?? '');
@@ -590,12 +512,7 @@ class Webform_Admin {
                     'min' => floatval($field['min'] ?? 0),
                     'max' => floatval($field['max'] ?? 100),
                     'step' => max(0.01, floatval($field['step'] ?? 1)),
-                    'condition' => array(
-                        'enabled' => !empty($field['condition']['enabled']),
-                        'field_id' => sanitize_key($field['condition']['field_id'] ?? ''),
-                        'operator' => in_array($field['condition']['operator'] ?? '', $allowed_operators, true) ? $field['condition']['operator'] : 'equals',
-                        'value' => sanitize_text_field($field['condition']['value'] ?? ''),
-                    ),
+                    'condition' => formorbit_sanitize_condition($field['condition'] ?? array(), $allowed_operators),
                 );
                 $clean_stage['fields'][] = apply_filters('webform_sanitize_field', $clean_field, $field);
             }
@@ -660,39 +577,7 @@ class Webform_Admin {
         exit;
     }
 
-    public function export_entries() {
-        if (!current_user_can('manage_options')) wp_die(esc_html__('Permission denied.', 'formorbit'));
-        check_admin_referer('webform_export_entries');
-        $form_id = isset($_GET['form_id']) ? absint($_GET['form_id']) : 0;
-        $args = array('post_type' => 'webform_entry', 'post_status' => 'private', 'posts_per_page' => -1, 'orderby' => 'date', 'order' => 'DESC');
-        if ($form_id) {
-            $args['meta_key'] = '_webform_form_id';
-            $args['meta_value'] = $form_id;
-        }
-        $entries = get_posts($args);
-        nocache_headers();
-        header('Content-Type: text/csv; charset=utf-8');
-        header('Content-Disposition: attachment; filename=webform-entries-' . gmdate('Y-m-d') . '.csv');
-        $output = fopen('php://output', 'w');
-        fputcsv($output, array('Entry ID', 'Form', 'Date', 'Field', 'Value'));
-        foreach ($entries as $entry) {
-            $entry_form_id = get_post_meta($entry->ID, '_webform_form_id', true);
-            foreach ((array) get_post_meta($entry->ID, '_webform_data', true) as $key => $item) {
-                $item = is_array($item) && isset($item['label']) ? $item : array('label' => $key, 'value' => $item);
-                fputcsv($output, array(
-                    $entry->ID,
-                    $this->csv_cell(get_the_title($entry_form_id)),
-                    $entry->post_date,
-                    $this->csv_cell($item['label']),
-                    $this->csv_cell(formorbit_display_value($item['value'])),
-                ));
-            }
-        }
-        fclose($output);
-        exit;
-    }
-
-    private function csv_cell($value) {
+    protected function csv_cell($value) {
         $value = (string) $value;
         return preg_match('/^[=+\-@]/', $value) ? "'" . $value : $value;
     }

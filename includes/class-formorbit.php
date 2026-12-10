@@ -16,6 +16,8 @@ final class Webform {
 
     private function __construct() {
         require_once WEBFORM_PATH . 'includes/formorbit-countries.php';
+        require_once WEBFORM_PATH . 'includes/class-formorbit-ui.php';
+        require_once WEBFORM_PATH . 'includes/class-formorbit-admin-screens.php';
         require_once WEBFORM_PATH . 'includes/class-formorbit-admin.php';
         require_once WEBFORM_PATH . 'includes/class-formorbit-public.php';
         require_once WEBFORM_PATH . 'includes/class-formorbit-mailer.php';
@@ -30,6 +32,7 @@ final class Webform {
         new FormOrbit_Form_Tools();
         new FormOrbit_Drafts();
         new FormOrbit_Documents();
+        new FormOrbit_UI();
         new Webform_Admin();
         new Webform_Public();
         new Webform_Mailer();

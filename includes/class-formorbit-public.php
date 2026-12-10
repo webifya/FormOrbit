@@ -541,13 +541,22 @@ class Webform_Public {
     }
 
     private function condition_passes($condition, $posted) {
-        if (empty($condition['enabled']) || empty($condition['field_id'])) return true;
-        $actual = $posted[$condition['field_id']] ?? '';
-        $actual = is_array($actual) ? implode(', ', array_map('sanitize_text_field', $actual)) : sanitize_text_field($actual);
-        $expected = (string) ($condition['value'] ?? '');
-        switch ($condition['operator'] ?? 'equals') {
+        if (empty($condition['enabled'])) return true;
+        $rules = formorbit_condition_rules($condition);
+        if (!$rules) return true;
+        $results = array_map(function ($rule) use ($posted) { return $this->rule_passes($rule, $posted); }, $rules);
+        $matched = ($condition['match'] ?? 'all') === 'any' ? in_array(true, $results, true) : !in_array(false, $results, true);
+        return ($condition['action'] ?? 'show') === 'hide' ? !$matched : $matched;
+    }
+
+    private function rule_passes($rule, $posted) {
+        $actual = $posted[$rule['field_id']] ?? '';
+        $actual = is_array($actual) ? implode(', ', array_map('sanitize_text_field', array_filter($actual, 'is_scalar'))) : sanitize_text_field((string) $actual);
+        $expected = (string) ($rule['value'] ?? '');
+        switch ($rule['operator'] ?? 'equals') {
             case 'not_equals': return $actual !== $expected;
             case 'contains': return stripos($actual, $expected) !== false;
+            case 'not_contains': return $expected === '' || stripos($actual, $expected) === false;
             case 'starts_with': return strpos(strtolower($actual), strtolower($expected)) === 0;
             case 'ends_with':
                 $actual_text = strtolower($actual);
