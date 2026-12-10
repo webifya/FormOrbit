@@ -653,7 +653,7 @@ class Webform_Admin {
         $default_recaptcha_mode = !empty($stored_settings['recaptcha_secret_key']) ? 'classic' : 'enterprise';
         $settings = wp_parse_args($stored_settings, array('recaptcha_enabled' => false, 'recaptcha_mode' => $default_recaptcha_mode, 'recaptcha_site_key' => '', 'recaptcha_secret_key' => '', 'recaptcha_project_id' => '', 'recaptcha_api_key' => '', 'recaptcha_action' => 'WEBFORM_SUBMIT', 'usage_sharing_enabled' => false));
         ?>
-        <div class="wrap webform-wrap"><div class="webform-page-head"><div><h1><?php esc_html_e('FormOrbit Settings', 'formorbit'); ?></h1><p><?php esc_html_e('Global security and service configuration.', 'formorbit'); ?></p></div></div>
+        <div class="wrap webform-wrap"><div class="webform-page-head"><div><h1><?php esc_html_e('Settings', 'formorbit'); ?></h1><p><?php esc_html_e('Global security and service configuration.', 'formorbit'); ?></p></div></div>
         <form class="webform-settings-card webform-recaptcha-settings" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post"><input type="hidden" name="action" value="formorbit_save_global_settings"><?php wp_nonce_field('webform_save_global_settings'); ?>
             <div class="webform-settings-card-head"><span class="dashicons dashicons-shield"></span><div><h2><?php esc_html_e('Google reCAPTCHA', 'formorbit'); ?></h2><p><?php esc_html_e('Protect forms with a Google Cloud checkbox key or a compatible classic v2 key.', 'formorbit'); ?></p></div></div>
             <label class="webform-settings-toggle"><input type="checkbox" name="recaptcha_enabled" value="1" <?php checked(!empty($settings['recaptcha_enabled'])); ?>><span><?php esc_html_e('Enable Google reCAPTCHA on CAPTCHA fields', 'formorbit'); ?></span></label>
@@ -694,7 +694,7 @@ class Webform_Admin {
         $active_tab = isset($_GET['tab']) && sanitize_key(wp_unslash($_GET['tab'])) === 'resources' ? 'resources' : 'transfer';
         $forms = get_posts(array('post_type' => 'webform_form', 'post_status' => array('publish', 'draft'), 'posts_per_page' => -1, 'orderby' => 'title', 'order' => 'ASC'));
         ?>
-        <div class="wrap webform-wrap webform-tools-wrap"><div class="webform-page-head"><div><h1><?php esc_html_e('FormOrbit Tools', 'formorbit'); ?></h1><p><?php esc_html_e('Move forms, access product resources, and get help in one place.', 'formorbit'); ?></p></div></div>
+        <div class="wrap webform-wrap webform-tools-wrap"><div class="webform-page-head"><div><h1><?php esc_html_e('Import & Export', 'formorbit'); ?></h1><p><?php esc_html_e('Move forms, access product resources, and get help in one place.', 'formorbit'); ?></p></div></div>
         <nav class="nav-tab-wrapper webform-tools-tabs" aria-label="<?php esc_attr_e('FormOrbit tools', 'formorbit'); ?>">
             <a class="nav-tab <?php echo esc_attr($active_tab === 'transfer' ? 'nav-tab-active' : ''); ?>" href="<?php echo esc_url(admin_url('admin.php?page=formorbit-tools')); ?>"><span class="dashicons dashicons-migrate" aria-hidden="true"></span><?php esc_html_e('Import / Export', 'formorbit'); ?></a>
             <a class="nav-tab <?php echo esc_attr($active_tab === 'resources' ? 'nav-tab-active' : ''); ?>" href="<?php echo esc_url(admin_url('admin.php?page=formorbit-tools&tab=resources')); ?>"><span class="dashicons dashicons-admin-links" aria-hidden="true"></span><?php esc_html_e('Resources', 'formorbit'); ?></a>
@@ -1105,28 +1105,46 @@ class Webform_Admin {
 
     public function pro_page() {
         if (!current_user_can('manage_options')) return;
-        $features = array(
-            __('Included in both editions', 'formorbit') => array(__('Every field type, calculations, groups, repeaters, signatures and post fields', 'formorbit'), __('All presets, typography, layout, custom CSS and saved themes', 'formorbit'), __('Templates, public-form import and JSON, CSV and XML export', 'formorbit'), __('Save & Continue, access limits, visitor emails and PDF attachments', 'formorbit')),
-            __('Pro: Payments', 'formorbit') => array(__('Stripe, PayPal and Square hosted checkout', 'formorbit'), __('Bank transfer instructions and payment workflows', 'formorbit')),
-            __('Pro: Email and CRM', 'formorbit') => array(__('Mailchimp, AWeber, Brevo, ActiveCampaign, Kit and GetResponse', 'formorbit'), __('LeadConnector / GoHighLevel routing', 'formorbit')),
-            __('Pro: Messaging and automation', 'formorbit') => array(__('Twilio, Vonage, MessageBird and Telnyx SMS', 'formorbit'), __('Zapier and webhooks', 'formorbit'), __('Google Calendar, Outlook, Calendly, Cal.com, Acuity and Apple calendar connections', 'formorbit')),
-        );
         $plans = array(
             array('name' => __('Pro Annual', 'formorbit'), 'price' => '$19.99', 'term' => __('per year', 'formorbit'), 'sites' => __('1 website', 'formorbit'), 'url' => $this->purchase_url('formorbit-pro', 'plans-single'), 'featured' => false),
             array('name' => __('Pro Bundle', 'formorbit'), 'price' => '$99.99', 'term' => __('per year', 'formorbit'), 'sites' => __('Up to 10 websites', 'formorbit'), 'url' => $this->purchase_url('formorbit-pro-bundle', 'plans-bundle'), 'featured' => true),
             array('name' => __('Pro Lifetime', 'formorbit'), 'price' => '$249.99', 'term' => __('one-time payment', 'formorbit'), 'sites' => __('Up to 3 websites · lifetime license', 'formorbit'), 'url' => $this->purchase_url('formorbit-lifetime', 'plans-lifetime'), 'featured' => false),
         );
+        $check = FormOrbit_UI::icon('check');
+        $rows = array(
+            array(__('Unlimited forms, entries and multi-step pages', 'formorbit'), true, true),
+            array(__('All field types: calculations, repeaters, signatures, uploads', 'formorbit'), true, true),
+            array(__('Conditional logic, validation and spam protection', 'formorbit'), true, true),
+            array(__('40 designed templates and every style preset', 'formorbit'), true, true),
+            array(__('Entries, analytics, CSV export and email notifications', 'formorbit'), true, true),
+            array(__('Stripe, PayPal and Square payments', 'formorbit'), false, true),
+            array(__('Mailchimp, Brevo, ActiveCampaign, Kit, AWeber, GetResponse', 'formorbit'), false, true),
+            array(__('LeadConnector / GoHighLevel, Zapier and webhooks', 'formorbit'), false, true),
+            array(__('SMS notifications (Twilio, Vonage, MessageBird, Telnyx)', 'formorbit'), false, true),
+            array(__('Calendar connections and priority support', 'formorbit'), false, true),
+        );
         ?>
-        <div class="wrap webform-wrap webform-pro-page">
-            <div class="webform-pro-hero">
-                <span class="webform-pro-badge"><?php esc_html_e('FORMORBIT PRO', 'formorbit'); ?></span>
-                <h1><?php esc_html_e('Turn every form into a connected workflow', 'formorbit'); ?></h1>
-                <p><?php esc_html_e('Keep everything in FormOrbit, then add payments, email marketing, automation, and advanced business tools.', 'formorbit'); ?></p>
-                <p class="webform-pro-price-intro"><?php esc_html_e('Choose the license that fits your websites.', 'formorbit'); ?></p>
+        <div class="wrap webform-wrap fo-upgrade">
+            <div class="webform-page-head"><div><h1><?php esc_html_e('FormOrbit Pro', 'formorbit'); ?></h1><p><?php esc_html_e('Everything you build in the free plugin keeps working. Pro adds payments, marketing and automation connections on top.', 'formorbit'); ?></p></div></div>
+            <div class="fo-plans">
+                <?php foreach ($plans as $plan) : ?>
+                    <article class="fo-plan <?php echo $plan['featured'] ? 'is-featured' : ''; ?>">
+                        <header><h2><?php echo esc_html($plan['name']); ?></h2><?php if ($plan['featured']) : ?><span class="fo-badge fo-badge-brand"><?php esc_html_e('Best for agencies', 'formorbit'); ?></span><?php endif; ?></header>
+                        <p class="fo-plan-price"><strong><?php echo esc_html($plan['price']); ?></strong> <span><?php echo esc_html($plan['term']); ?></span></p>
+                        <p class="fo-plan-sites"><?php echo esc_html($plan['sites']); ?></p>
+                        <a class="button <?php echo $plan['featured'] ? 'button-primary' : ''; ?>" href="<?php echo esc_url($plan['url']); ?>" target="_blank" rel="noopener"><?php esc_html_e('Choose plan', 'formorbit'); ?></a>
+                    </article>
+                <?php endforeach; ?>
             </div>
-            <div class="webform-plan-grid"><?php foreach ($plans as $plan) : ?><article class="webform-plan-card <?php echo $plan['featured'] ? 'is-featured' : ''; ?>"><?php if ($plan['featured']) : ?><span class="webform-plan-popular"><?php esc_html_e('BEST FOR AGENCIES', 'formorbit'); ?></span><?php endif; ?><h2><?php echo esc_html($plan['name']); ?></h2><div class="webform-plan-price"><?php echo esc_html($plan['price']); ?></div><p><?php echo esc_html($plan['term']); ?></p><strong><?php echo esc_html($plan['sites']); ?></strong><a class="button button-primary" href="<?php echo esc_url($plan['url']); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Choose this plan', 'formorbit'); ?></a></article><?php endforeach; ?></div>
-            <div class="webform-pro-showcase"><?php foreach ($features as $category => $category_features) : ?><section class="webform-pro-showcase-card"><h2><?php echo esc_html($category); ?></h2><ul><?php foreach ($category_features as $feature) : ?><li><span class="dashicons dashicons-yes-alt"></span><?php echo esc_html($feature); ?></li><?php endforeach; ?></ul></section><?php endforeach; ?></div>
-            <p class="description"><?php esc_html_e('FormOrbit Pro will install as a separate licensed add-on. Your forms and entries remain compatible with the free plugin.', 'formorbit'); ?></p>
+            <div class="fo-card fo-compare">
+                <table>
+                    <thead><tr><th scope="col"><?php esc_html_e('Feature', 'formorbit'); ?></th><th scope="col"><?php esc_html_e('Free', 'formorbit'); ?></th><th scope="col"><?php esc_html_e('Pro', 'formorbit'); ?></th></tr></thead>
+                    <tbody>
+                        <?php foreach ($rows as $row) : ?><tr><td><?php echo esc_html($row[0]); ?></td><?php foreach (array(1, 2) as $col) : ?><td><?php echo $row[$col] ? '<span class="fo-yes" aria-label="' . esc_attr__('Included', 'formorbit') . '">' . $check . '</span>' : '<span class="fo-no" aria-label="' . esc_attr__('Not included', 'formorbit') . '">—</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></td><?php endforeach; ?></tr><?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+            <p class="description"><?php esc_html_e('FormOrbit Pro installs as a separate licensed plugin. Your forms, entries and settings carry over unchanged.', 'formorbit'); ?></p>
         </div>
         <?php
     }
