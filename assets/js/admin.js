@@ -1177,3 +1177,26 @@
     }
     $('#webform-status').data('saved', $('#webform-status').val());
 }(jQuery));
+
+// Import & Export: multi-form export selection.
+(function () {
+    const card = document.querySelector('.fo-export-card');
+    if (!card) return;
+    const boxes = () => Array.from(card.querySelectorAll('input[name="form_ids[]"]'));
+    const all = card.querySelector('[data-fo-export-all]');
+    const count = card.querySelector('.fo-export-count');
+    const format = card.querySelector('select[name=format]');
+    const button = card.querySelector('button.button-primary');
+    function update() {
+        const n = boxes().filter(b => b.checked).length;
+        if (all) { all.checked = n === boxes().length; all.indeterminate = n > 0 && n < boxes().length; }
+        if (format) { Array.from(format.options).forEach(o => { o.disabled = n > 1 && o.value !== 'json'; }); if (n > 1) format.value = 'json'; }
+        if (count) count.textContent = n === 0 ? 'Select at least one form.' : (n === 1 ? '1 form selected.' : n + ' forms selected · downloads as one JSON collection.');
+        if (button) button.disabled = n === 0;
+    }
+    if (all) all.addEventListener('change', function () { boxes().forEach(b => { if (b.closest('li').style.display !== 'none') b.checked = all.checked; }); update(); });
+    card.addEventListener('change', function (event) { if (event.target.name === 'form_ids[]') update(); });
+    const search = card.querySelector('.fo-export-search');
+    if (search) search.addEventListener('input', function () { const term = search.value.trim().toLowerCase(); boxes().forEach(b => { const li = b.closest('li'); li.style.display = !term || li.textContent.toLowerCase().includes(term) ? '' : 'none'; }); });
+    update();
+})();

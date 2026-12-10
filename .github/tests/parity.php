@@ -86,4 +86,6 @@ if (is_file(dirname(WEBFORM_PATH).'/includes/class-formorbit-pro-admin.php')) {
     $license->valid=true;
     check(apply_filters('formorbit_integrations_enabled',false),'Active Pro enables connectors');
 }
+$stripped=FormOrbit_Form_Tools::strip_secrets(['webhook_url'=>'https://hooks.example/abc','mailchimp_list'=>'L1','nested'=>['api_key'=>'k','label'=>'ok'],'twilio_sid'=>'AC1','stripe_secret_key'=>'sk','accent_color'=>'#111']);
+check(!isset($stripped['webhook_url'],$stripped['twilio_sid'],$stripped['stripe_secret_key'],$stripped['nested']['api_key']) && $stripped['mailchimp_list']==='L1' && $stripped['nested']['label']==='ok' && $stripped['accent_color']==='#111','Form exports never include credentials');
 echo "All PHP behavioral checks passed.\n";

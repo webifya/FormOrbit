@@ -82,6 +82,8 @@ trait FormOrbit_Admin_Screens {
         $icon = array('FormOrbit_UI', 'icon');
         ?>
         <div class="wrap webform-wrap fo-forms-screen">
+            <?php $imported = isset($_GET['imported']) ? absint($_GET['imported']) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            if ($imported) : ?><div class="notice notice-success is-dismissible"><p><?php echo esc_html(sprintf(_n('%d form imported.', '%d forms imported.', $imported, 'formorbit'), $imported)); ?></p></div><?php endif; ?>
             <div class="webform-page-head">
                 <div><h1><?php esc_html_e('Forms', 'formorbit'); ?></h1><p><?php esc_html_e('Create, publish and monitor every form on this site.', 'formorbit'); ?></p></div>
                 <div class="fo-page-actions">

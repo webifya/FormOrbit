@@ -8,6 +8,7 @@ class FormOrbit_Form_Tools {
         add_action('admin_post_formorbit_pro_export_form', array($this, 'export_form'), 10, 1);
         add_action('admin_post_webform_pro_export_form', array($this, 'export_form'), 10, 1);
         add_action('admin_post_formorbit_pro_import_url', array($this, 'import_public_url'), 10, 1);
+        add_action('wp_ajax_formorbit_analyze_public_form', array($this, 'ajax_analyze_public_form'));
         add_action('webform_import_export_tools', array($this, 'export_tools'), 10, 1);
         add_action('webform_builder_property_tabs', array($this, 'builder_settings_tab'), 10, 1);
         add_action('webform_builder_property_panels', array($this, 'builder_settings_panel'), 10, 1);
@@ -30,7 +31,11 @@ class FormOrbit_Form_Tools {
     public function menu() {
         add_submenu_page('formorbit', __('Import Public Form', 'formorbit'), __('Import Public Form', 'formorbit'), 'manage_options', 'formorbit-import-url', array($this, 'public_import_page'), 2);
     }
-    public function assets() {
+    public function assets($hook = '') {
+        if (strpos((string) $hook, 'formorbit-import-url') !== false) {
+            wp_enqueue_script('formorbit-import-url', WEBFORM_URL . 'assets/js/import-url.js', array(), WEBFORM_VERSION, true);
+            wp_localize_script('formorbit-import-url', 'FormOrbitImportUrl', array('ajaxUrl' => admin_url('admin-ajax.php'), 'nonce' => wp_create_nonce('formorbit_pro_import_url'), 'types' => $this->import_type_labels()));
+        }
         if (!wp_script_is('webform-admin', 'enqueued')) return;
         wp_enqueue_style('formorbit-advanced-admin', WEBFORM_URL . 'assets/advanced/admin.css', array('webform-builder-layout'), WEBFORM_VERSION);
         wp_enqueue_style('formorbit-advanced-preview', WEBFORM_URL . 'assets/advanced/public.css', array('webform-public-preview'), WEBFORM_VERSION);
@@ -44,19 +49,161 @@ class FormOrbit_Form_Tools {
     }
     public function public_import_page() {
         if (!current_user_can('manage_options')) return;
+        $error = isset($_GET['fo_import_error']) ? sanitize_text_field(wp_unslash($_GET['fo_import_error'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         ?>
-        <div class="wrap webform-wrap webform-public-import-page"><div class="webform-page-head"><div><h1><?php esc_html_e('Import Public Form', 'formorbit'); ?></h1><p><?php esc_html_e('Convert a public website form into an editable FormOrbit form.', 'formorbit'); ?></p></div><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=formorbit-builder')); ?>"><?php esc_html_e('Create blank form', 'formorbit'); ?></a></div>
-            <form class="webform-settings-card webform-pro-export-card" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post">
-                <input type="hidden" name="action" value="formorbit_pro_import_url"><?php wp_nonce_field('formorbit_pro_import_url'); ?>
-                <span class="webform-pro-badge"><?php esc_html_e('FORMORBIT', 'formorbit'); ?></span>
-                <h2><?php esc_html_e('Import from a public form URL', 'formorbit'); ?></h2>
-                <p><?php esc_html_e('Enter a publicly accessible page URL. FormOrbit reads the first HTML form and converts supported labels, inputs, choices, and required rules.', 'formorbit'); ?></p>
-                <label><?php esc_html_e('Public form page URL', 'formorbit'); ?><input type="url" name="source_url" required placeholder="https://example.com/contact/"></label>
-                <button class="button button-primary"><?php esc_html_e('Import and edit form', 'formorbit'); ?></button>
-                <p class="description"><?php esc_html_e('Passwords, payment-card controls, scripts, hidden security tokens, and private pages are never imported.', 'formorbit'); ?></p>
-            </form>
+        <div class="wrap webform-wrap fo-import-url-page">
+            <div class="webform-page-head"><div><h1><?php esc_html_e('Import Public Form', 'formorbit'); ?></h1><p><?php esc_html_e('Turn a form on any public web page into an editable FormOrbit form.', 'formorbit'); ?></p></div><div class="fo-page-actions"><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=formorbit-tools')); ?>"><?php esc_html_e('Import & Export', 'formorbit'); ?></a></div></div>
+            <?php if ($error) : ?><div class="notice notice-error"><p><?php echo esc_html($error); ?></p></div><?php endif; ?>
+            <div class="fo-import-grid">
+                <section class="webform-settings-card fo-import-step" aria-labelledby="fo-import-step1">
+                    <span class="fo-step-num">1</span>
+                    <h2 id="fo-import-step1"><?php esc_html_e('Find the form', 'formorbit'); ?></h2>
+                    <form id="fo-import-analyze" novalidate>
+                        <label for="fo-import-source"><?php esc_html_e('Page address', 'formorbit'); ?></label>
+                        <div class="fo-import-row"><input type="url" id="fo-import-source" name="source_url" required placeholder="https://example.com/contact/" autocomplete="url" inputmode="url" aria-describedby="fo-import-source-help fo-import-status"><button class="button button-primary" type="submit"><?php esc_html_e('Detect fields', 'formorbit'); ?></button></div>
+                        <p class="description" id="fo-import-source-help"><?php esc_html_e('Use the full address of the page that shows the form, starting with https://.', 'formorbit'); ?></p>
+                    </form>
+                    <div id="fo-import-status" class="fo-import-status" role="status" aria-live="polite"></div>
+                </section>
+                <aside class="webform-settings-card fo-import-help">
+                    <h2><?php esc_html_e('How it works', 'formorbit'); ?></h2>
+                    <ol>
+                        <li><?php esc_html_e('FormOrbit downloads the page once, the way a visitor would, and reads its HTML forms.', 'formorbit'); ?></li>
+                        <li><?php esc_html_e('You review every detected field: rename it, change its type, mark it required or leave it out.', 'formorbit'); ?></li>
+                        <li><?php esc_html_e('A new form opens in the builder. Nothing is sent to the original site.', 'formorbit'); ?></li>
+                    </ol>
+                    <h3><?php esc_html_e('Good to know', 'formorbit'); ?></h3>
+                    <ul>
+                        <li><?php esc_html_e('Only public pages work. Pages behind a login, paywall or bot protection cannot be read.', 'formorbit'); ?></li>
+                        <li><?php esc_html_e('Forms drawn entirely by JavaScript (HubSpot, Typeform and similar embeds) are not in the page HTML and cannot be detected.', 'formorbit'); ?></li>
+                        <li><?php esc_html_e('Passwords, card details, file uploads, hidden security tokens and scripts are never imported.', 'formorbit'); ?></li>
+                        <li><?php esc_html_e('Import only forms you own or have permission to reuse.', 'formorbit'); ?></li>
+                    </ul>
+                </aside>
+            </div>
+            <section class="webform-settings-card fo-import-step fo-import-review" id="fo-import-review" hidden aria-labelledby="fo-import-step2">
+                <span class="fo-step-num">2</span>
+                <h2 id="fo-import-step2"><?php esc_html_e('Review fields', 'formorbit'); ?></h2>
+                <div class="fo-import-choose" hidden><label for="fo-import-which"><?php esc_html_e('This page has several forms. Import:', 'formorbit'); ?></label><select id="fo-import-which"></select></div>
+                <form id="fo-import-create" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post">
+                    <input type="hidden" name="action" value="formorbit_pro_import_url"><?php wp_nonce_field('formorbit_pro_import_url'); ?>
+                    <input type="hidden" name="source_url"><input type="hidden" name="mapping">
+                    <label for="fo-import-name"><?php esc_html_e('Form name', 'formorbit'); ?></label><input type="text" id="fo-import-name" name="form_name" maxlength="200" class="regular-text">
+                    <div class="fo-import-table-wrap"><table class="widefat fo-import-table"><thead><tr><th scope="col"><?php esc_html_e('Include', 'formorbit'); ?></th><th scope="col"><?php esc_html_e('Label', 'formorbit'); ?></th><th scope="col"><?php esc_html_e('Field type', 'formorbit'); ?></th><th scope="col"><?php esc_html_e('Required', 'formorbit'); ?></th><th scope="col"><?php esc_html_e('Detected', 'formorbit'); ?></th></tr></thead><tbody></tbody></table></div>
+                    <p class="fo-import-actions"><button class="button button-primary" type="submit"><?php esc_html_e('Create form and open builder', 'formorbit'); ?></button><span class="fo-import-summary" aria-live="polite"></span></p>
+                </form>
+            </section>
         </div>
         <?php
+    }
+
+    private function import_type_labels() {
+        return array('text' => __('Text', 'formorbit'), 'name' => __('Name', 'formorbit'), 'email' => __('Email', 'formorbit'), 'phone' => __('Phone', 'formorbit'), 'url' => __('Website', 'formorbit'), 'textarea' => __('Long text', 'formorbit'), 'number' => __('Number', 'formorbit'), 'date' => __('Date', 'formorbit'), 'time' => __('Time', 'formorbit'), 'select' => __('Dropdown', 'formorbit'), 'radio' => __('Radio', 'formorbit'), 'checkbox' => __('Checkboxes', 'formorbit'), 'consent' => __('Consent', 'formorbit'));
+    }
+
+    public function ajax_analyze_public_form() {
+        if (!current_user_can('manage_options')) wp_send_json_error(array('message' => __('Permission denied.', 'formorbit')), 403);
+        check_ajax_referer('formorbit_pro_import_url', 'nonce');
+        $result = $this->analyze_public_url(wp_unslash($_POST['source_url'] ?? ''));
+        if (is_wp_error($result)) wp_send_json_error(array('message' => $result->get_error_message(), 'code' => $result->get_error_code()), 400);
+        wp_send_json_success($result);
+    }
+
+    /**
+     * Downloads a public page and lists its forms and their importable fields.
+     *
+     * @return array|WP_Error
+     */
+    public function analyze_public_url($raw_url) {
+        $url = esc_url_raw(trim((string) $raw_url), array('http', 'https'));
+        if (!$url || !wp_http_validate_url($url)) return new WP_Error('invalid_url', __('Enter a complete public address starting with http:// or https://, for example https://example.com/contact/.', 'formorbit'));
+        $response = wp_safe_remote_get($url, array('timeout' => 15, 'redirection' => 3, 'limit_response_size' => 2 * MB_IN_BYTES, 'user-agent' => 'Mozilla/5.0 (compatible; FormOrbit/' . WEBFORM_VERSION . '; +' . home_url('/') . ')'));
+        if (is_wp_error($response)) return new WP_Error('unreachable', __('The page could not be reached. Check the address, and that the site is online and publicly accessible from this server.', 'formorbit'));
+        $status = (int) wp_remote_retrieve_response_code($response);
+        if (in_array($status, array(401, 403), true)) return new WP_Error('blocked', sprintf(__('The site refused the request (HTTP %d). The page may require a login or block automated access.', 'formorbit'), $status));
+        if ($status === 404) return new WP_Error('not_found', __('That page does not exist (HTTP 404). Copy the address directly from the browser bar.', 'formorbit'));
+        if ($status === 429) return new WP_Error('rate_limited', __('The site is limiting requests right now (HTTP 429). Try again in a few minutes.', 'formorbit'));
+        if ($status !== 200) return new WP_Error('http_error', sprintf(__('The site answered with HTTP %d instead of the page.', 'formorbit'), $status));
+        $type = (string) wp_remote_retrieve_header($response, 'content-type');
+        if ($type && stripos($type, 'html') === false) return new WP_Error('not_html', __('That address is not a web page (it returned a file or data). Use the address of the page that shows the form.', 'formorbit'));
+        $html = (string) wp_remote_retrieve_body($response);
+        if ($html === '' || !class_exists('DOMDocument')) return new WP_Error('empty', __('The page was empty, so there was nothing to import.', 'formorbit'));
+        $dom = new DOMDocument();
+        libxml_use_internal_errors(true);
+        $loaded = $dom->loadHTML('<?xml encoding="utf-8" ?>' . $html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        libxml_clear_errors();
+        if (!$loaded) return new WP_Error('unreadable', __('The page HTML could not be read.', 'formorbit'));
+        $title_node = $dom->getElementsByTagName('title')->item(0);
+        $title = trim(sanitize_text_field($title_node ? $title_node->textContent : ''));
+        $forms = array();
+        $login_only = 0;
+        foreach ($dom->getElementsByTagName('form') as $index => $form_node) {
+            $parsed = $this->parse_html_form($dom, $form_node);
+            if ($parsed['password'] && count($parsed['fields']) <= 2) { $login_only++; continue; }
+            if (!$parsed['fields']) continue;
+            $name = sanitize_text_field($form_node->getAttribute('aria-label') ?: $form_node->getAttribute('name') ?: $form_node->getAttribute('id'));
+            $forms[] = array('index' => $index, 'name' => $name ? ucwords(str_replace(array('-', '_'), ' ', $name)) : sprintf(__('Form %d', 'formorbit'), count($forms) + 1), 'fields' => $parsed['fields']);
+        }
+        if (!$forms) {
+            if ($login_only) return new WP_Error('login_form', __('The only form on this page is a sign-in form. FormOrbit does not import login or password forms.', 'formorbit'));
+            if (preg_match('/hsforms|hbspt|typeform|jotform|tally\.so|forms\.office|docs\.google\.com\/forms|wufoo|cognitoforms|paperform/i', $html)) return new WP_Error('script_form', __('This page loads its form with JavaScript from another service (for example HubSpot, Typeform or Google Forms), so the fields are not in the page HTML. Open the form provider directly, or rebuild it from a template.', 'formorbit'));
+            return new WP_Error('no_form', __('No importable form was found on this page. If the form appears only after clicking a button, use the address of the page where it is shown.', 'formorbit'));
+        }
+        // Largest form first: usually the one the user means.
+        usort($forms, function ($a, $b) { return count($b['fields']) <=> count($a['fields']); });
+        return array('url' => $url, 'title' => $title ?: wp_parse_url($url, PHP_URL_HOST), 'forms' => $forms);
+    }
+
+    private function parse_html_form($dom, $form) {
+        $labels = array();
+        foreach ($form->getElementsByTagName('label') as $label) {
+            if ($label->getAttribute('for')) $labels[$label->getAttribute('for')] = trim(preg_replace('/\s+/', ' ', $label->textContent));
+        }
+        $fields = array();
+        $password = false;
+        $xpath = new DOMXPath($dom);
+        foreach ($xpath->query('.//input|.//textarea|.//select', $form) as $node) {
+            $tag = strtolower($node->nodeName);
+            $input_type = strtolower($node->getAttribute('type') ?: ($tag === 'input' ? 'text' : $tag));
+            if ($input_type === 'password') { $password = true; continue; }
+            if (in_array($input_type, array('submit', 'button', 'reset', 'image', 'hidden', 'file', 'search'), true)) continue;
+            if (preg_match('/(card|cc-|cvc|cvv|iban|captcha|honeypot|nonce|token)/i', $node->getAttribute('name') . ' ' . $node->getAttribute('autocomplete'))) continue;
+            $name = $node->getAttribute('name');
+            $id = $node->getAttribute('id');
+            if (!$name && !$id) continue;
+            $key = sanitize_key(preg_replace('/\[\]$/', '', $name ?: $id));
+            $map = array('email' => 'email', 'number' => 'number', 'range' => 'number', 'date' => 'date', 'datetime-local' => 'date', 'time' => 'time', 'url' => 'url', 'tel' => 'phone', 'radio' => 'radio', 'checkbox' => 'checkbox');
+            $type = $tag === 'textarea' ? 'textarea' : ($tag === 'select' ? 'select' : ($map[$input_type] ?? 'text'));
+            $label = $labels[$id] ?? '';
+            if ($label === '' && $node->parentNode && strtolower($node->parentNode->nodeName) === 'label') $label = trim(preg_replace('/\s+/', ' ', $node->parentNode->textContent));
+            if ($label === '' && $node->getAttribute('aria-labelledby')) {
+                $ref = $dom->getElementById($node->getAttribute('aria-labelledby'));
+                if ($ref) $label = trim($ref->textContent);
+            }
+            if (in_array($type, array('radio', 'checkbox'), true)) {
+                $group = $xpath->query('ancestor::fieldset[1]/legend', $node)->item(0);
+                $option = $label !== '' ? $label : sanitize_text_field($node->getAttribute('value'));
+                $label = $group ? trim(preg_replace('/\s+/', ' ', $group->textContent)) : '';
+                $existing = null;
+                foreach ($fields as $i => $candidate) if ($candidate['id'] === $key) { $existing = $i; break; }
+                if ($existing !== null) { if ($option !== '') $fields[$existing]['options'][] = sanitize_text_field($option); continue; }
+                if ($type === 'checkbox' && !$group && preg_match('/(agree|consent|terms|privacy|accept)/i', $option . ' ' . $key)) {
+                    $fields[] = array('id' => $key, 'type' => 'consent', 'label' => sanitize_text_field($option), 'required' => $node->hasAttribute('required'), 'options' => array(), 'placeholder' => '', 'detected' => $input_type);
+                    continue;
+                }
+                $fields[] = array('id' => $key, 'type' => $type, 'label' => sanitize_text_field($label ?: ucwords(str_replace(array('_', '-'), ' ', $key))), 'required' => $node->hasAttribute('required'), 'options' => $option !== '' ? array(sanitize_text_field($option)) : array(), 'placeholder' => '', 'detected' => $input_type);
+                continue;
+            }
+            if ($label === '') $label = $node->getAttribute('aria-label') ?: $node->getAttribute('placeholder') ?: ucwords(str_replace(array('_', '-'), ' ', $key));
+            $label = sanitize_text_field(rtrim(trim($label), '* :'));
+            if ($type === 'text' && preg_match('/^(full_?name|your_?name|name|fullname)$/i', $key)) $type = 'name';
+            if ($type === 'text' && preg_match('/e-?mail/i', $key . ' ' . $label)) $type = 'email';
+            if ($type === 'text' && preg_match('/(phone|mobile|tel)\b/i', $key . ' ' . $label)) $type = 'phone';
+            $options = array();
+            if ($tag === 'select') foreach ($node->getElementsByTagName('option') as $option) { $text = sanitize_text_field(trim($option->textContent)); if ($text !== '' && $option->getAttribute('value') !== '') $options[] = $text; }
+            $fields[] = array('id' => $key, 'type' => $type, 'label' => $label, 'required' => $node->hasAttribute('required') || $node->getAttribute('aria-required') === 'true', 'options' => $options, 'placeholder' => sanitize_text_field($node->getAttribute('placeholder')), 'detected' => $tag === 'input' ? $input_type : $tag);
+        }
+        return array('fields' => array_slice($fields, 0, 150), 'password' => $password);
     }
 
     public function builder_settings_tab() {
@@ -79,70 +226,89 @@ class FormOrbit_Form_Tools {
 
     public function export_tools($forms) {
         ?>
-        <form class="webform-settings-card webform-pro-export-card" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post">
+        <form class="webform-settings-card webform-pro-export-card fo-export-card" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post">
             <input type="hidden" name="action" value="formorbit_pro_export_form">
             <?php wp_nonce_field('webform_pro_export_form'); ?>
-            
-            <h2><?php esc_html_e('Export a form', 'formorbit'); ?></h2>
-            <p><?php esc_html_e('Download a portable copy containing stages, fields, conditional rules, styling, confirmations, and form settings.', 'formorbit'); ?></p>
+            <h2><?php esc_html_e('Export forms', 'formorbit'); ?></h2>
+            <p><?php esc_html_e('Download portable copies with pages, fields, logic, calculations, styling, confirmations and settings. API keys, tokens, webhook URLs and license details are never included.', 'formorbit'); ?></p>
             <?php if ($forms) : ?>
-                <label><?php esc_html_e('Form', 'formorbit'); ?><select name="form_id" required><?php foreach ($forms as $form) : ?><option value="<?php echo esc_attr($form->ID); ?>"><?php echo esc_html($form->post_title); ?></option><?php endforeach; ?></select></label>
-                <label><?php esc_html_e('File format', 'formorbit'); ?><select name="format"><option value="json">JSON — <?php esc_html_e('recommended', 'formorbit'); ?></option><option value="csv">CSV</option><option value="xml">XML</option></select></label>
+                <div class="fo-export-list-head"><label class="fo-export-all"><input type="checkbox" data-fo-export-all> <?php esc_html_e('Select all', 'formorbit'); ?></label><input type="search" class="fo-export-search" placeholder="<?php esc_attr_e('Filter forms…', 'formorbit'); ?>" aria-label="<?php esc_attr_e('Filter forms', 'formorbit'); ?>"></div>
+                <ul class="fo-export-list" role="list">
+                    <?php foreach ($forms as $index => $form) : $schema = (array) get_post_meta($form->ID, '_webform_schema', true); $count = 0; foreach ($schema as $stage) $count += count((array) ($stage['fields'] ?? array())); ?>
+                        <li><label><input type="checkbox" name="form_ids[]" value="<?php echo esc_attr($form->ID); ?>" <?php checked($index, 0); ?>><span class="fo-export-title"><?php echo esc_html($form->post_title ?: __('(Untitled form)', 'formorbit')); ?></span><small><?php echo esc_html(sprintf(_n('%d field', '%d fields', $count, 'formorbit'), $count) . ($form->post_status === 'draft' ? ' · ' . __('Draft', 'formorbit') : '')); ?></small></label></li>
+                    <?php endforeach; ?>
+                </ul>
+                <p class="fo-export-count" aria-live="polite"></p>
+                <label><?php esc_html_e('File format', 'formorbit'); ?><select name="format"><option value="json">JSON — <?php esc_html_e('recommended, supports several forms', 'formorbit'); ?></option><option value="xml">XML — <?php esc_html_e('one form', 'formorbit'); ?></option><option value="csv">CSV — <?php esc_html_e('one form', 'formorbit'); ?></option></select></label>
                 <button class="button button-primary"><?php esc_html_e('Download export', 'formorbit'); ?></button>
             <?php else : ?>
                 <p class="description"><?php esc_html_e('Create a form before exporting.', 'formorbit'); ?></p>
             <?php endif; ?>
         </form>
-        <form class="webform-settings-card webform-pro-export-card" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post">
-            <input type="hidden" name="action" value="formorbit_pro_import_url"><?php wp_nonce_field('formorbit_pro_import_url'); ?>
-            
-            <h2><?php esc_html_e('Import from a public form URL', 'formorbit'); ?></h2>
-            <p><?php esc_html_e('Enter a publicly accessible page URL. FormOrbit reads the first HTML form and converts supported labels, inputs, choices, and required rules into an editable form.', 'formorbit'); ?></p>
-            <label><?php esc_html_e('Public form page URL', 'formorbit'); ?><input type="url" name="source_url" required placeholder="https://example.com/contact/"></label>
-            <button class="button button-primary"><?php esc_html_e('Import public form', 'formorbit'); ?></button>
-            <p class="description"><?php esc_html_e('Passwords, payment-card controls, scripts, hidden security tokens, and private pages are never imported.', 'formorbit'); ?></p>
-        </form>
+        <div class="webform-settings-card fo-import-url-link">
+            <h2><?php esc_html_e('Import a form from a website', 'formorbit'); ?></h2>
+            <p><?php esc_html_e('Turn a form on any public web page into an editable FormOrbit form, with a preview of every detected field before anything is created.', 'formorbit'); ?></p>
+            <a class="button" href="<?php echo esc_url(admin_url('admin.php?page=formorbit-import-url')); ?>"><?php esc_html_e('Open Import Public Form', 'formorbit'); ?></a>
+        </div>
         <?php
+    }
+
+    /**
+     * Removes credentials from exported settings. Anything that grants access to a
+     * third-party account stays on this site.
+     */
+    public static function strip_secrets($settings) {
+        $clean = array();
+        foreach ((array) $settings as $key => $value) {
+            if (is_string($key) && preg_match('/(secret|token|password|passwd|api_?key|apikey|private|signing|license|webhook_url|_sid$|auth)/i', $key)) continue;
+            $clean[$key] = is_array($value) ? self::strip_secrets($value) : $value;
+        }
+        return $clean;
+    }
+
+    private function export_payload($form) {
+        return array(
+            'name' => $form->post_title,
+            'status' => $form->post_status,
+            'template' => (string) get_post_meta($form->ID, '_formorbit_template', true),
+            'schema' => (array) get_post_meta($form->ID, '_webform_schema', true),
+            'settings' => self::strip_secrets((array) get_post_meta($form->ID, '_webform_settings', true)),
+        );
     }
 
     public function import_public_url() {
         if (!current_user_can('manage_options')) wp_die(esc_html__('Permission denied.', 'formorbit'));
         check_admin_referer('formorbit_pro_import_url');
-        $url = esc_url_raw(wp_unslash($_POST['source_url'] ?? ''), array('http', 'https'));
-        if (!$url || !wp_http_validate_url($url)) wp_die(esc_html__('Enter a valid public HTTP or HTTPS URL.', 'formorbit'));
-        $response = wp_safe_remote_get($url, array('timeout' => 15, 'redirection' => 3, 'limit_response_size' => 2 * MB_IN_BYTES, 'user-agent' => 'FormOrbit-Pro/' . WEBFORM_VERSION));
-        if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) wp_die(esc_html__('The public page could not be downloaded.', 'formorbit'));
-        $html = wp_remote_retrieve_body($response);
-        if (!$html || !class_exists('DOMDocument')) wp_die(esc_html__('No readable HTML form was found.', 'formorbit'));
-        $dom = new DOMDocument();
-        libxml_use_internal_errors(true);
-        $loaded = $dom->loadHTML('<?xml encoding="utf-8" ?>' . $html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
-        libxml_clear_errors();
-        $form = $loaded ? $dom->getElementsByTagName('form')->item(0) : null;
-        if (!$form) wp_die(esc_html__('No HTML form was found on that page.', 'formorbit'));
-        $labels = array();
-        foreach ($form->getElementsByTagName('label') as $label) if ($label->getAttribute('for')) $labels[$label->getAttribute('for')] = trim($label->textContent);
-        $fields = array();
-        foreach (array('input', 'textarea', 'select') as $tag) foreach ($form->getElementsByTagName($tag) as $node) {
-            $input_type = strtolower($node->getAttribute('type') ?: $tag);
-            if (in_array($input_type, array('submit', 'button', 'reset', 'image', 'hidden', 'password', 'file'), true)) continue;
-            $name = $node->getAttribute('name'); $id = $node->getAttribute('id');
-            if (!$name && !$id) continue;
-            $type = $tag === 'textarea' ? 'textarea' : ($tag === 'select' ? 'select' : (in_array($input_type, array('email', 'number', 'date', 'time', 'url', 'tel', 'radio', 'checkbox'), true) ? ($input_type === 'tel' ? 'phone' : $input_type) : 'text'));
-            $key = sanitize_key($name ?: $id); $label = sanitize_text_field($labels[$id] ?? $node->getAttribute('aria-label') ?: $node->getAttribute('placeholder') ?: ucwords(str_replace(array('_', '-'), ' ', $key)));
-            $existing = null; foreach ($fields as $index => $candidate) if ($candidate['id'] === $key) { $existing = $index; break; }
-            if ($existing !== null && in_array($type, array('radio', 'checkbox'), true)) { $value = sanitize_text_field($node->getAttribute('value')); if ($value !== '') $fields[$existing]['options'][] = $value; continue; }
-            $options = array(); if ($tag === 'select') foreach ($node->getElementsByTagName('option') as $option) { $text = sanitize_text_field(trim($option->textContent)); if ($text !== '') $options[] = $text; }
-            if (in_array($type, array('radio', 'checkbox'), true) && $node->getAttribute('value')) $options[] = sanitize_text_field($node->getAttribute('value'));
-            $fields[] = array('id' => $key ?: 'field_' . wp_generate_password(6, false, false), 'type' => $type, 'label' => $label ?: __('Imported field', 'formorbit'), 'placeholder' => sanitize_text_field($node->getAttribute('placeholder')), 'required' => $node->hasAttribute('required'), 'options' => $options, 'style' => array('width' => '100'));
+        $back = admin_url('admin.php?page=formorbit-import-url');
+        $mapping = json_decode((string) wp_unslash($_POST['mapping'] ?? ''), true);
+        if (is_array($mapping)) {
+            $fields = array();
+            $allowed = array_keys($this->import_type_labels());
+            foreach (array_slice($mapping, 0, 150) as $item) {
+                if (!is_array($item) || empty($item['include'])) continue;
+                $type = in_array($item['type'] ?? '', $allowed, true) ? $item['type'] : 'text';
+                $field = array('id' => sanitize_key($item['id'] ?? '') ?: 'field_' . wp_generate_password(6, false, false), 'type' => $type, 'label' => sanitize_text_field($item['label'] ?? '') ?: __('Imported field', 'formorbit'), 'placeholder' => sanitize_text_field($item['placeholder'] ?? ''), 'required' => !empty($item['required']), 'options' => array_values(array_filter(array_map('sanitize_text_field', (array) ($item['options'] ?? array())))), 'style' => array('width' => '100'));
+                if ($type === 'consent') $field['consent_text'] = $field['label'];
+                if ($type === 'name') $field['name_format'] = 'full';
+                if (in_array($type, array('select', 'radio', 'checkbox'), true) && !$field['options']) $field['options'] = array(__('Option 1', 'formorbit'), __('Option 2', 'formorbit'));
+                $fields[] = $field;
+            }
+            $title = sanitize_text_field(wp_unslash($_POST['form_name'] ?? ''));
+        } else {
+            $result = $this->analyze_public_url(wp_unslash($_POST['source_url'] ?? ''));
+            if (is_wp_error($result)) { wp_safe_redirect(add_query_arg('fo_import_error', rawurlencode($result->get_error_message()), $back)); exit; }
+            $fields = array_map(function ($field) { unset($field['detected']); $field['style'] = array('width' => '100'); return $field; }, $result['forms'][0]['fields']);
+            $title = $result['title'];
         }
-        if (!$fields) wp_die(esc_html__('The page did not contain any supported public fields.', 'formorbit'));
-        $title_node = $dom->getElementsByTagName('title')->item(0);
-        $title = sanitize_text_field($title_node ? $title_node->textContent : __('Imported website form', 'formorbit'));
-        $form_id = wp_insert_post(array('post_type' => 'webform_form', 'post_status' => 'publish', 'post_title' => $title ?: __('Imported website form', 'formorbit')));
+        if (!$fields) { wp_safe_redirect(add_query_arg('fo_import_error', rawurlencode(__('Choose at least one field to import.', 'formorbit')), $back)); exit; }
+        $seen = array();
+        foreach ($fields as &$field) { $base = $field['id']; $n = 2; while (isset($seen[$field['id']])) $field['id'] = $base . '_' . $n++; $seen[$field['id']] = true; }
+        unset($field);
+        $form_id = wp_insert_post(array('post_type' => 'webform_form', 'post_status' => 'draft', 'post_title' => $title ?: __('Imported website form', 'formorbit')));
         if (!$form_id || is_wp_error($form_id)) wp_die(esc_html__('The imported form could not be created.', 'formorbit'));
-        update_post_meta($form_id, '_webform_schema', array(array('id' => 'stage_imported', 'title' => __('Imported form', 'formorbit'), 'fields' => $fields)));
-        update_post_meta($form_id, '_webform_settings', array('success_message' => __('Thanks! Your response has been submitted.', 'formorbit'), 'notification_email' => get_option('admin_email'), 'confirmation_type' => 'message', 'style_preset' => 'modern'));
+        $schema = apply_filters('formorbit_sanitize_schema', array(array('id' => 'stage_imported', 'title' => __('Imported form', 'formorbit'), 'fields' => $fields)));
+        update_post_meta($form_id, '_webform_schema', $schema);
+        update_post_meta($form_id, '_webform_settings', array('success_message' => __('Thanks! Your response has been submitted.', 'formorbit'), 'notification_email' => get_option('admin_email'), 'confirmation_type' => 'message', 'style_preset' => 'modern', 'submit_label' => __('Submit', 'formorbit')));
         wp_safe_redirect(admin_url('admin.php?page=formorbit-builder&form_id=' . absint($form_id) . '&imported=public-url'));
         exit;
     }
@@ -152,17 +318,36 @@ class FormOrbit_Form_Tools {
             wp_die(esc_html__('Permission denied.', 'formorbit'), '', array('response' => 403));
         }
         check_admin_referer('webform_pro_export_form');
-        $form_id = absint($_POST['form_id'] ?? 0);
+        $ids = array_filter(array_map('absint', (array) wp_unslash($_POST['form_ids'] ?? array())));
+        if (!$ids && !empty($_POST['form_id'])) $ids = array(absint($_POST['form_id']));
+        $forms = array();
+        foreach (array_unique($ids) as $id) {
+            $post = get_post($id);
+            if ($post && $post->post_type === 'webform_form') $forms[] = $post;
+        }
+        if (!$forms) wp_die(esc_html__('Select at least one form to export.', 'formorbit'), '', array('response' => 400));
         $format = sanitize_key(wp_unslash($_POST['format'] ?? 'json'));
-        if (!in_array($format, array('json', 'csv', 'xml'), true)) $format = 'json';
-        $form = get_post($form_id);
-        if (!$form || $form->post_type !== 'webform_form') wp_die(esc_html__('Form not found.', 'formorbit'), '', array('response' => 404));
-        $schema = (array) get_post_meta($form_id, '_webform_schema', true);
-        $settings = (array) get_post_meta($form_id, '_webform_settings', true);
-        $slug = sanitize_title($form->post_title) ?: 'webform-' . $form_id;
+        if (!in_array($format, array('json', 'csv', 'xml'), true) || count($forms) > 1) $format = 'json';
+        $date = wp_date('Y-m-d');
+        $total = (int) wp_count_posts('webform_form')->publish + (int) wp_count_posts('webform_form')->draft;
+        if (count($forms) === 1) {
+            $filename = (sanitize_title($forms[0]->post_title) ?: 'form-' . $forms[0]->ID) . '-formorbit-' . $date . '.' . $format;
+        } else {
+            $filename = (count($forms) >= $total ? 'formorbit-all-forms-' : 'formorbit-' . count($forms) . '-forms-') . $date . '.json';
+        }
         nocache_headers();
         header('X-Content-Type-Options: nosniff');
-        header('Content-Disposition: attachment; filename="' . $slug . '-webform.' . $format . '"');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        if (count($forms) > 1) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo wp_json_encode(array('formorbit_export_version' => 2, 'webform_export_version' => 1, 'exported_at' => gmdate('c'), 'plugin_version' => WEBFORM_VERSION, 'forms' => array_map(array($this, 'export_payload'), $forms)), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $form = $forms[0];
+        $form_id = $form->ID;
+        $payload = $this->export_payload($form);
+        $schema = $payload['schema'];
+        $settings = $payload['settings'];
         if ($format === 'csv') {
             header('Content-Type: text/csv; charset=utf-8');
             $output = fopen('php://output', 'w');
@@ -190,7 +375,7 @@ class FormOrbit_Form_Tools {
             exit;
         }
         header('Content-Type: application/json; charset=utf-8');
-        echo wp_json_encode(array('webform_export_version' => 1, 'exported_at' => gmdate('c'), 'form' => array('name' => $form->post_title, 'status' => $form->post_status, 'schema' => $schema, 'settings' => $settings)), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        echo wp_json_encode(array('webform_export_version' => 1, 'formorbit_export_version' => 2, 'exported_at' => gmdate('c'), 'plugin_version' => WEBFORM_VERSION, 'form' => $payload), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         exit;
     }
 

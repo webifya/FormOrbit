@@ -3398,3 +3398,42 @@
         grid-column:1/-1
     }
 }
+
+/* 7.1 Import & Export ---------------------------------------------------- */
+.fo-export-card .fo-export-list-head{align-items:center;display:flex;gap:12px;justify-content:space-between;margin:14px 0 8px}
+.fo-export-card .fo-export-search{max-width:220px;min-height:32px}
+.fo-export-list{border:1px solid #dcdcde;border-radius:10px;margin:0;max-height:320px;overflow:auto;padding:4px}
+.fo-export-list li{margin:0}
+.fo-export-list label{align-items:center;border-radius:7px;cursor:pointer;display:grid;gap:2px 10px;grid-template-columns:auto 1fr;padding:8px 10px}
+.fo-export-list label:hover{background:#f6f7f7}
+.fo-export-list input{grid-row:span 2;margin:0}
+.fo-export-title{font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.fo-export-list small{color:#646970;grid-column:2}
+.fo-export-count{color:#50575e;font-size:12px;margin:6px 0 12px;min-height:1em}
+.fo-import-url-link{margin-top:20px}
+/* Import Public Form */
+.fo-import-url-page .fo-import-grid{display:grid;gap:20px;grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);margin-top:16px}
+.fo-import-step{position:relative;padding-left:64px!important}
+.fo-step-num{align-items:center;background:#efeafd;border-radius:50%;color:#4c2fb4;display:flex;font-weight:700;height:32px;justify-content:center;left:20px;position:absolute;top:22px;width:32px}
+.fo-import-row{display:flex;gap:10px;margin:6px 0}
+.fo-import-row input{flex:1 1 auto;min-height:38px;min-width:0}
+.fo-import-status{border-radius:8px;font-size:13px;margin-top:12px;min-height:0}
+.fo-import-status:not(:empty){padding:10px 12px}
+.fo-import-status.is-busy{background:#f0f6fc;color:#0a4b78}.fo-import-status.is-ok{background:#edfaef;color:#1a6b2b}.fo-import-status.is-error{background:#fcf0f1;color:#8a2424}
+.fo-import-help ol,.fo-import-help ul{margin:8px 0 14px 18px}.fo-import-help ul{list-style:disc}
+.fo-import-help li{line-height:1.5;margin-bottom:6px}
+.fo-import-help h3{font-size:13px;margin:12px 0 4px}
+.fo-import-review{margin-top:20px}
+.fo-import-review label[for=fo-import-name]{display:block;font-weight:600;margin:6px 0 4px}
+.fo-import-choose{margin:8px 0 14px}.fo-import-choose label{display:block;font-weight:600;margin-bottom:4px}
+.fo-import-table-wrap{margin-top:16px;overflow-x:auto}
+.fo-import-table th{font-weight:600;white-space:nowrap}
+.fo-import-table td{vertical-align:middle}
+.fo-import-table input[type=text]{min-width:200px;width:100%}
+.fo-import-table td code{font-size:11px}
+.fo-import-table td small{color:#646970;display:block;margin-top:4px;max-width:260px}
+.fo-import-actions{align-items:center;display:flex;gap:14px;margin-top:16px}
+.fo-import-summary{color:#50575e}
+@media (max-width:960px){.fo-import-url-page .fo-import-grid{grid-template-columns:1fr}.fo-import-row{flex-wrap:wrap}}
+.fo-export-card label.fo-export-all{align-items:center;display:flex!important;flex:0 0 auto;gap:8px;margin:0!important;white-space:nowrap}
+.fo-export-card label.fo-export-all input{margin:0}

@@ -13,6 +13,7 @@ class Webform_Admin {
         add_action('wp_ajax_webform_delete_form', array($this, 'delete_form'));
         add_action('wp_ajax_formorbit_save_form', array($this, 'save_form'));
         add_filter('formorbit_live_preview_data', array($this, 'live_preview_data'), 10, 4);
+        add_filter('formorbit_sanitize_schema', array($this, 'sanitize_schema_filter'));
         add_action('wp_ajax_formorbit_delete_form', array($this, 'delete_form'));
         add_action('wp_ajax_formorbit_autosave_form', array($this, 'autosave_form'));
         add_action('wp_ajax_formorbit_discard_autosave', array($this, 'discard_autosave'));
@@ -358,6 +359,10 @@ class Webform_Admin {
     /**
      * Sanitizes unsaved builder data for the live preview exactly as a save would.
      */
+    public function sanitize_schema_filter($schema) {
+        return $this->sanitize_schema(is_array($schema) ? $schema : array());
+    }
+
     public function live_preview_data($data, $schema_json, $settings_json, $form_id) {
         $schema = json_decode($schema_json, true);
         $settings = json_decode($settings_json, true);
@@ -771,6 +776,16 @@ class Webform_Admin {
             } else {
                 $decoded = json_decode($content, true);
                 if (!is_array($decoded)) wp_die(esc_html__('The import file is not valid JSON.', 'formorbit'));
+                if (isset($decoded['forms']) && is_array($decoded['forms']) && in_array($source, array('auto', 'webform'), true)) {
+                    $created = 0;
+                    foreach (array_slice($decoded['forms'], 0, 200) as $item) {
+                        if (!is_array($item) || empty($item['schema']) || !$this->import_has_fields((array) $item['schema'])) continue;
+                        if ($this->create_imported_form(array('name' => sanitize_text_field($item['name'] ?? ''), 'schema' => (array) $item['schema'], 'settings' => (array) ($item['settings'] ?? array()), 'template' => $item['template'] ?? '', 'native' => true))) $created++;
+                    }
+                    if (!$created) wp_die(esc_html__('The collection did not contain any forms with supported fields.', 'formorbit'));
+                    wp_safe_redirect(admin_url('admin.php?page=formorbit&imported=' . $created));
+                    exit;
+                }
                 if ($source === 'forminator' || ($source === 'auto' && $this->looks_like_forminator($decoded))) {
                     $converted = $this->convert_forminator($decoded);
                 } elseif ($source === 'formidable' || ($source === 'auto' && $this->looks_like_formidable($decoded))) {
@@ -781,11 +796,34 @@ class Webform_Admin {
             }
         }
         if (empty($converted['schema']) || !$this->import_has_fields($converted['schema'])) wp_die(esc_html__('No supported fields were found in the export. Confirm the correct source plugin is selected and export the form structure rather than its entries.', 'formorbit'));
-        $form_id = wp_insert_post(array('post_type' => 'webform_form', 'post_status' => 'publish', 'post_title' => sanitize_text_field($converted['name'] ?: __('Imported Form', 'formorbit'))));
-        update_post_meta($form_id, '_webform_schema', $this->sanitize_schema($converted['schema']));
-        update_post_meta($form_id, '_webform_settings', $this->sanitize_import_settings($converted['settings'] ?? array()));
+        $form_id = $this->create_imported_form($converted);
+        if (!$form_id) wp_die(esc_html__('The imported form could not be created.', 'formorbit'));
         wp_safe_redirect(admin_url('admin.php?page=formorbit-builder&form_id=' . $form_id));
         exit;
+    }
+
+    /**
+     * Creates one form from converted import data. Native FormOrbit exports keep every
+     * setting they carry; other sources get safe defaults.
+     */
+    private function create_imported_form($converted) {
+        $form_id = wp_insert_post(array('post_type' => 'webform_form', 'post_status' => 'publish', 'post_title' => sanitize_text_field(($converted['name'] ?? '') ?: __('Imported Form', 'formorbit'))));
+        if (!$form_id || is_wp_error($form_id)) return 0;
+        update_post_meta($form_id, '_webform_schema', $this->sanitize_schema($converted['schema']));
+        if (!empty($converted['native'])) {
+            $raw = map_deep((array) ($converted['settings'] ?? array()), array($this, 'sanitize_decoded_setting'));
+            $settings = $this->sanitize_form_settings($raw, $form_id);
+            // Keep connector choices for when the matching service is connected; credentials are never in exports.
+            foreach (array('mailchimp_list', 'brevo_list', 'activecampaign_list', 'leadconnector_enabled', 'contact_integrations', 'calendar_provider', 'payment_provider', 'admin_sms_enabled', 'user_sms_enabled', 'user_sms_phone_field', 'sms_message', 'followup_channel') as $key) {
+                if (!array_key_exists($key, $settings) && array_key_exists($key, $raw)) $settings[$key] = $raw[$key];
+            }
+            update_post_meta($form_id, '_webform_settings', $settings);
+            $template = sanitize_key($converted['template'] ?? '');
+            if ($template) update_post_meta($form_id, '_formorbit_template', $template);
+        } else {
+            update_post_meta($form_id, '_webform_settings', $this->sanitize_import_settings($converted['settings'] ?? array()));
+        }
+        return (int) $form_id;
     }
 
     private function detect_import_format($content, $filename) {
@@ -1013,7 +1051,7 @@ class Webform_Admin {
     private function convert_json_form($data) {
         if (isset($data['webform_export_version'], $data['form'])) {
             $form = (array) $data['form'];
-            return array('name' => sanitize_text_field($form['name'] ?? __('Imported Form', 'formorbit')), 'schema' => (array) ($form['schema'] ?? array()), 'settings' => (array) ($form['settings'] ?? array()));
+            return array('name' => sanitize_text_field($form['name'] ?? __('Imported Form', 'formorbit')), 'schema' => (array) ($form['schema'] ?? array()), 'settings' => (array) ($form['settings'] ?? array()), 'template' => $form['template'] ?? '', 'native' => true);
         }
         $node = $this->find_form_node($data);
         $name = sanitize_text_field($node['title'] ?? ($node['name'] ?? ($node['settings']['form_title'] ?? __('Imported Form', 'formorbit'))));
