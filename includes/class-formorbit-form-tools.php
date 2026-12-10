@@ -225,6 +225,9 @@ class FormOrbit_Form_Tools {
     }
 
     public function export_tools($forms) {
+        // do_action() unwraps a one-item array of objects, so a site with a single form receives the WP_Post itself.
+        if ($forms instanceof WP_Post) $forms = array($forms);
+        $forms = array_values(array_filter(is_array($forms) ? $forms : array(), function ($form) { return $form instanceof WP_Post && $form->post_type === 'webform_form'; }));
         ?>
         <form class="webform-settings-card webform-pro-export-card fo-export-card" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="post">
             <input type="hidden" name="action" value="formorbit_pro_export_form">
