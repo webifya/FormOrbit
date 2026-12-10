@@ -104,7 +104,7 @@ class Webform_Public {
                         <?php foreach ($stage['fields'] as $field) : ?>
                             <?php if (!$this->is_supported_field_type($field['type'] ?? '')) continue; ?>
                             <?php if (!empty($field['row_start'])) : ?><span class="webform-row-break" aria-hidden="true"></span><?php endif; ?>
-                            <?php $this->render_field($field); ?>
+                            <?php $this->render_field_with_help($field); ?>
                         <?php endforeach; ?>
                         <div class="webform-actions">
                             <?php do_action('webform_stage_actions', $form_id, $settings, $stage_index, count($schema)); ?>
@@ -146,6 +146,25 @@ class Webform_Public {
             $stored[$date][$form_id][$metric] = absint($stored[$date][$form_id][$metric] ?? 0) + absint($amount);
         }
         update_option($option, $stored, false);
+    }
+
+    /**
+     * Renders a field and appends its help text inside the field wrapper, linked for screen readers.
+     */
+    private function render_field_with_help($field) {
+        $help = trim((string) ($field['help'] ?? ''));
+        if ($help === '' || in_array($field['type'] ?? '', array('hidden', 'html', 'heading', 'divider'), true)) {
+            $this->render_field($field);
+            return;
+        }
+        ob_start();
+        $this->render_field($field);
+        $html = (string) ob_get_clean();
+        $id = 'webform-' . $field['id'];
+        $help_html = '<p class="webform-help" id="' . esc_attr($id . '-help') . '">' . esc_html($help) . '</p>';
+        $html = str_replace('aria-describedby="' . esc_attr($id . '-error') . '"', 'aria-describedby="' . esc_attr($id . '-error ' . $id . '-help') . '"', $html);
+        $end = max((int) strrpos($html, '</div>'), (int) strrpos($html, '</fieldset>'));
+        echo $end > 0 ? substr($html, 0, $end) . $help_html . substr($html, $end) : $html . $help_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- field markup is escaped by render_field; help is escaped above.
     }
 
     private function render_field($field) {

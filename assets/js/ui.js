@@ -60,5 +60,79 @@
         const bar = event.target.closest && event.target.closest('form.fo-filterbar');
         if (bar && event.target.matches('select, input[type=date]')) bar.submit();
     });
+    // Template gallery: category, search and feature filters, plus full preview dialog.
+    (function () {
+        const grid = document.querySelector('.fo-template-grid');
+        if (!grid) return;
+        const cards = Array.prototype.slice.call(grid.querySelectorAll('.fo-template'));
+        const search = document.getElementById('fo-template-search');
+        const count = document.querySelector('.fo-gallery-count');
+        const empty = document.querySelector('.fo-gallery-empty');
+        const state = { cat: '', term: '', features: [] };
+        function apply() {
+            let shown = 0;
+            cards.forEach(function (card) {
+                const features = (card.getAttribute('data-features') || '').split(' ');
+                const ok = (!state.cat || card.getAttribute('data-category') === state.cat)
+                    && (!state.term || card.getAttribute('data-search').indexOf(state.term) !== -1)
+                    && state.features.every(function (f) { return features.indexOf(f) !== -1; });
+                card.hidden = !ok;
+                if (ok) shown++;
+            });
+            if (count) count.textContent = shown === cards.length ? '' : shown + (shown === 1 ? ' template' : ' templates');
+            if (empty) empty.hidden = shown > 0;
+        }
+        document.querySelectorAll('[data-fo-cat]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                document.querySelectorAll('[data-fo-cat]').forEach(function (b) { b.classList.toggle('is-active', b === button); });
+                state.cat = button.getAttribute('data-fo-cat');
+                apply();
+            });
+        });
+        document.querySelectorAll('[data-fo-feature]').forEach(function (chip) {
+            chip.addEventListener('click', function () {
+                const on = chip.getAttribute('aria-pressed') !== 'true';
+                chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+                const f = chip.getAttribute('data-fo-feature');
+                state.features = on ? state.features.concat(f) : state.features.filter(function (x) { return x !== f; });
+                apply();
+            });
+        });
+        if (search) search.addEventListener('input', function () { state.term = search.value.trim().toLowerCase(); apply(); });
+        const reset = document.getElementById('fo-gallery-reset');
+        if (reset) reset.addEventListener('click', function () {
+            state.cat = ''; state.term = ''; state.features = [];
+            if (search) search.value = '';
+            document.querySelectorAll('[data-fo-feature]').forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
+            document.querySelectorAll('[data-fo-cat]').forEach(function (b) { b.classList.toggle('is-active', !b.getAttribute('data-fo-cat')); });
+            apply();
+        });
+        const dialog = document.getElementById('fo-template-dialog');
+        let opener = null;
+        function close() { if (!dialog) return; dialog.hidden = true; document.body.classList.remove('fo-modal-open'); if (opener) opener.focus(); }
+        grid.addEventListener('click', function (event) {
+            const trigger = event.target.closest('[data-fo-preview]');
+            if (!trigger || !dialog) return;
+            const card = trigger.closest('.fo-template');
+            const data = JSON.parse(card.querySelector('.fo-template-data').textContent);
+            opener = trigger;
+            dialog.querySelector('h2').textContent = data.name;
+            dialog.querySelector('header p').textContent = data.description;
+            dialog.querySelector('.fo-template-dialog-cat').textContent = data.category;
+            dialog.querySelector('.fo-template-dialog-install').href = data.install;
+            const body = dialog.querySelector('.fo-template-dialog-body');
+            body.innerHTML = '';
+            body.appendChild(card.querySelector('template.fo-template-full').content.cloneNode(true));
+            body.scrollTop = 0;
+            dialog.hidden = false;
+            document.body.classList.add('fo-modal-open');
+            dialog.querySelector('.fo-template-dialog-install').focus();
+        });
+        if (dialog) {
+            dialog.addEventListener('click', function (event) { if (event.target === dialog || event.target.closest('[data-fo-close]')) close(); });
+            document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && !dialog.hidden) close(); });
+        }
+        apply();
+    }());
     window.FormOrbitUI = { toast: toast };
 }());

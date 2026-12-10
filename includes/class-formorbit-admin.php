@@ -30,6 +30,7 @@ class Webform_Admin {
         add_action('admin_post_formorbit_save_global_settings', array($this, 'save_global_settings'));
         add_action('admin_post_formorbit_import', array($this, 'import_form'));
         add_action('admin_post_formorbit_dismiss_review', array($this, 'dismiss_review'));
+        add_action('admin_post_formorbit_install_template', array($this, 'install_template'));
         add_action('admin_post_formorbit_entries_bulk', array($this, 'entries_bulk'));
         add_action('admin_post_formorbit_entry_star', array($this, 'entry_star'));
         add_action('admin_post_formorbit_entry_note', array($this, 'entry_note'));
@@ -179,9 +180,9 @@ class Webform_Admin {
         $schema = $form ? get_post_meta($form_id, '_webform_schema', true) : '';
         $template_key = isset($_GET['template']) ? sanitize_key(wp_unslash($_GET['template'])) : '';
         if (!$form && $template_key) {
-            $templates = $this->free_templates();
-            $schema = isset($templates[$template_key]) ? $templates[$template_key]['schema'] : '';
-            $template_settings = isset($templates[$template_key]['settings']) ? (array) $templates[$template_key]['settings'] : array();
+            $library_template = FormOrbit_Templates::get($template_key);
+            $schema = $library_template ? $library_template['schema'] : '';
+            $template_settings = $library_template ? (array) $library_template['settings'] : array();
         }
         $settings = $form ? get_post_meta($form_id, '_webform_settings', true) : ($template_settings ?? array());
         $shortcode = $form_id ? '[formorbit id="' . $form_id . '"]' : '';
@@ -348,7 +349,7 @@ class Webform_Admin {
                 </aside>
             </div>
             <div class="webform-live-preview-modal" id="webform-live-preview-modal" hidden aria-hidden="true"><button type="button" class="webform-live-preview-backdrop" aria-label="<?php esc_attr_e('Close preview', 'formorbit'); ?>"></button><div class="webform-live-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="webform-live-preview-title"><header><div><small><?php esc_html_e('CURRENT UNSAVED FORM', 'formorbit'); ?></small><h2 id="webform-live-preview-title"></h2></div><div class="webform-live-preview-devices"><button type="button" class="is-active" data-live-preview-device="desktop"><span class="dashicons dashicons-desktop"></span></button><button type="button" data-live-preview-device="tablet"><span class="dashicons dashicons-tablet"></span></button><button type="button" data-live-preview-device="mobile"><span class="dashicons dashicons-smartphone"></span></button><button type="button" class="webform-live-preview-close" aria-label="<?php esc_attr_e('Close preview', 'formorbit'); ?>">×</button></div></header><div class="webform-live-preview-viewport is-desktop"><div id="webform-live-preview-form"></div></div><p><?php esc_html_e('This preview uses the current unsaved schema and appearance settings. Submissions are disabled.', 'formorbit'); ?></p></div></div>
-            <?php if (!$form_id && !$template_key) : ?><div class="webform-template-modal" id="webform-template-modal" role="dialog" aria-modal="true" aria-labelledby="webform-template-title"><div class="webform-template-dialog"><button type="button" class="webform-template-close" aria-label="<?php esc_attr_e('Close', 'formorbit'); ?>">×</button><h2 id="webform-template-title"><?php esc_html_e('Choose a starting template', 'formorbit'); ?></h2><p><?php esc_html_e('Select a template or start from a blank form.', 'formorbit'); ?></p><div class="webform-template-modal-grid"><a class="webform-template-choice" href="#"><strong><?php esc_html_e('Blank Form', 'formorbit'); ?></strong><span><?php esc_html_e('Build from scratch', 'formorbit'); ?></span></a><?php foreach ($this->free_templates() as $key => $template) : ?><a class="webform-template-choice" href="<?php echo esc_url(admin_url('admin.php?page=formorbit-builder&template=' . $key)); ?>"><strong><?php echo esc_html($template['name']); ?></strong><span><?php echo esc_html($template['description']); ?></span></a><?php endforeach; ?></div></div></div><?php endif; ?>
+            <?php if (!$form_id && !$template_key && empty($_GET['blank'])) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?><div class="webform-template-modal fo-start" id="webform-template-modal" role="dialog" aria-modal="true" aria-labelledby="webform-template-title"><div class="webform-template-dialog"><button type="button" class="webform-template-close fo-icon-btn" aria-label="<?php esc_attr_e('Close', 'formorbit'); ?>"><?php echo $icon('x'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button><h2 id="webform-template-title"><?php esc_html_e('How would you like to start?', 'formorbit'); ?></h2><p><?php esc_html_e('Templates come with layout, logic and confirmation text already set up.', 'formorbit'); ?></p><div class="fo-start-grid"><a class="webform-template-choice fo-start-card" href="#"><span class="fo-start-icon"><?php echo $icon('plus'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span><strong><?php esc_html_e('Blank form', 'formorbit'); ?></strong><span><?php esc_html_e('Start with an empty page and add fields from the library.', 'formorbit'); ?></span></a><a class="fo-start-card is-primary" href="<?php echo esc_url(admin_url('admin.php?page=formorbit-templates')); ?>"><span class="fo-start-icon"><?php echo $icon('grid'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span><strong><?php esc_html_e('Browse templates', 'formorbit'); ?></strong><span><?php echo esc_html(sprintf(/* translators: %d: number of templates */ __('%d designed forms for bookings, applications, orders, surveys and more.', 'formorbit'), count(FormOrbit_Templates::all()))); ?></span></a></div></div></div><?php endif; ?>
         </div>
         <?php
     }
@@ -387,6 +388,16 @@ class Webform_Admin {
             wp_send_json_error(array('message' => $form_id->get_error_message()), 500);
         }
         update_post_meta($form_id, '_webform_schema', $schema);
+        $clean_settings = $this->sanitize_form_settings($settings, $form_id);
+        update_post_meta($form_id, '_webform_settings', $clean_settings);
+        delete_post_meta($form_id, '_formorbit_autosave');
+        wp_send_json_success(array('id' => $form_id, 'message' => __('Saved', 'formorbit'), 'status' => get_post_status($form_id), 'shortcode' => '[formorbit id="' . $form_id . '"]'));
+    }
+
+    /**
+     * Sanitizes decoded form settings for storage. Shared by the builder save and template installs.
+     */
+    private function sanitize_form_settings($settings, $form_id) {
         $confirmation_types = array_keys(apply_filters('webform_confirmation_types', array('message' => 'Message', 'redirect' => 'Redirect')));
         $clean_settings = array(
             'success_message' => wp_kses_post($settings['success_message'] ?? ''),
@@ -410,9 +421,29 @@ class Webform_Admin {
                 else unset($clean_settings[$key]);
             }
         }
-        update_post_meta($form_id, '_webform_settings', $clean_settings);
-        delete_post_meta($form_id, '_formorbit_autosave');
-        wp_send_json_success(array('id' => $form_id, 'message' => __('Saved', 'formorbit'), 'status' => get_post_status($form_id), 'shortcode' => '[formorbit id="' . $form_id . '"]'));
+        return $clean_settings;
+    }
+
+    /**
+     * Creates a form from a library template and opens it in the builder.
+     */
+    public function install_template() {
+        $key = isset($_GET['template']) ? sanitize_key(wp_unslash($_GET['template'])) : '';
+        check_admin_referer('formorbit_install_template_' . $key);
+        if (!current_user_can('manage_options')) wp_die(esc_html__('Permission denied.', 'formorbit'), 403);
+        $template = FormOrbit_Templates::get($key);
+        if (!$template) {
+            wp_safe_redirect(admin_url('admin.php?page=formorbit-templates&fo_notice=missing'));
+            exit;
+        }
+        $form_id = wp_insert_post(array('post_title' => sanitize_text_field($template['name']), 'post_type' => 'webform_form', 'post_status' => 'publish'), true);
+        if (is_wp_error($form_id)) wp_die(esc_html($form_id->get_error_message()), 500);
+        update_post_meta($form_id, '_webform_schema', $this->sanitize_schema($template['schema']));
+        update_post_meta($form_id, '_webform_settings', $this->sanitize_form_settings(map_deep((array) ($template['settings'] ?? array()), array($this, 'sanitize_decoded_setting')), $form_id));
+        update_post_meta($form_id, '_formorbit_template', $key);
+        do_action('formorbit_template_installed', $form_id, $key, $template);
+        wp_safe_redirect(admin_url('admin.php?page=formorbit-builder&form_id=' . $form_id . '&fo_installed=1'));
+        exit;
     }
 
     /**
@@ -488,6 +519,7 @@ class Webform_Admin {
                     'type' => $type,
                     'label' => substr(sanitize_text_field($field['label'] ?? ''), 0, 200),
                     'placeholder' => substr(sanitize_text_field($field['placeholder'] ?? ''), 0, 300),
+                    'help' => substr(sanitize_text_field($field['help'] ?? ''), 0, 300),
                     'hide_label' => !empty($field['hide_label']),
                     'required' => !empty($field['required']),
                     'row_start' => !empty($field['row_start']),
@@ -997,49 +1029,78 @@ class Webform_Admin {
 
     public function templates_page() {
         if (!current_user_can('manage_options')) return;
-        $templates = $this->free_templates();
-        $groups = array();
-        foreach ($templates as $key => $template) {
-            $category = $template['category'] ?? (!empty($template['pro']) ? __('Premium templates', 'formorbit') : __('Essential templates', 'formorbit'));
-            $groups[$category][$key] = $template;
-        }
+        $templates = FormOrbit_Templates::all();
+        $categories = FormOrbit_Templates::categories();
+        $counts = array_count_values(array_column($templates, 'category'));
+        $icon = array('FormOrbit_UI', 'icon');
+        $pro = $this->is_pro_active();
+        $filters = array(
+            'multistep' => __('Multi-step', 'formorbit'),
+            'logic' => __('Conditional logic', 'formorbit'),
+            'calculations' => __('Calculations', 'formorbit'),
+            'payments' => __('Payments', 'formorbit'),
+            'uploads' => __('File uploads', 'formorbit'),
+            'signature' => __('Signature', 'formorbit'),
+        );
         ?>
-        <div class="wrap webform-wrap">
-            <div class="webform-page-head"><div><h1><?php esc_html_e('Form Templates', 'formorbit'); ?></h1><p><?php esc_html_e('Start with a complete form, then customize every field and stage.', 'formorbit'); ?></p></div></div>
-            <section class="webform-template-category"><div class="webform-template-category-head"><div><h2><?php esc_html_e('Start from scratch', 'formorbit'); ?></h2><p><?php esc_html_e('Build a completely custom form.', 'formorbit'); ?></p></div></div><div class="webform-template-grid">
-                <div class="webform-template-card"><span class="dashicons dashicons-plus-alt2"></span><h2><?php esc_html_e('Blank Form', 'formorbit'); ?></h2><p><?php esc_html_e('Start with an empty stage.', 'formorbit'); ?></p><a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=formorbit-builder')); ?>"><?php esc_html_e('Create', 'formorbit'); ?></a></div>
-            </div></section>
-            <?php foreach ($groups as $category => $category_templates) : ?><section class="webform-template-category"><div class="webform-template-category-head"><div><h2><?php echo esc_html($category); ?></h2><p><?php echo esc_html(sprintf(_n('%d ready-to-use template', '%d ready-to-use templates', count($category_templates), 'formorbit'), count($category_templates))); ?></p></div></div><div class="webform-template-grid">
-                <?php foreach ($category_templates as $key => $template) : ?>
-                    <?php $stage_count = count((array) ($template['schema'] ?? array())); $field_count = array_sum(array_map(function ($stage) { return count((array) ($stage['fields'] ?? array())); }, (array) ($template['schema'] ?? array()))); ?>
-                    <div class="webform-template-card <?php echo !empty($template['pro']) ? 'webform-template-pro' : ''; ?>"><div class="webform-template-card-top"><span class="webform-template-icon"><span class="dashicons <?php echo esc_attr($template['icon']); ?>"></span></span><?php if (!empty($template['pro'])) : ?><span class="webform-pro-badge">PRO</span><?php endif; ?></div><h2><?php echo esc_html($template['name']); ?></h2><p><?php echo esc_html($template['description']); ?></p><div class="webform-template-meta"><span><span class="dashicons dashicons-controls-repeat" aria-hidden="true"></span><?php echo esc_html(sprintf(_n('%d stage', '%d stages', $stage_count, 'formorbit'), $stage_count)); ?></span><span><span class="dashicons dashicons-list-view" aria-hidden="true"></span><?php echo esc_html(sprintf(_n('%d field', '%d fields', $field_count, 'formorbit'), $field_count)); ?></span></div><div class="webform-template-actions"><a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=formorbit-builder&template=' . $key)); ?>"><?php esc_html_e('Use template', 'formorbit'); ?></a><a class="button" target="_blank" rel="noopener" href="<?php echo esc_url(admin_url('admin.php?page=formorbit-builder&template=' . $key . '&preview=1')); ?>"><span class="dashicons dashicons-visibility" aria-hidden="true"></span><?php esc_html_e('Preview', 'formorbit'); ?></a></div></div>
-                <?php endforeach; ?>
-            </div></section><?php endforeach; ?>
+        <div class="wrap webform-wrap fo-gallery-page">
+            <div class="webform-page-head">
+                <div><h1><?php esc_html_e('Templates', 'formorbit'); ?></h1><p><?php echo esc_html(sprintf(/* translators: %d: number of templates */ __('%d ready-made forms, each with its own layout, logic and confirmation. Install one, then make it yours.', 'formorbit'), count($templates))); ?></p></div>
+                <div class="fo-page-actions"><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=formorbit-builder&blank=1')); ?>"><?php echo $icon('plus'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e('Blank form', 'formorbit'); ?></a></div>
+            </div>
+            <?php if (isset($_GET['fo_notice']) && sanitize_key(wp_unslash($_GET['fo_notice'])) === 'missing') : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?><div class="notice notice-error"><p><?php esc_html_e('That template is no longer available.', 'formorbit'); ?></p></div><?php endif; ?>
+            <div class="fo-gallery">
+                <nav class="fo-gallery-nav" aria-label="<?php esc_attr_e('Template categories', 'formorbit'); ?>">
+                    <button type="button" class="is-active" data-fo-cat=""><span><?php esc_html_e('All templates', 'formorbit'); ?></span><em><?php echo esc_html(count($templates)); ?></em></button>
+                    <?php foreach ($categories as $slug => $label) : if (empty($counts[$slug])) continue; ?>
+                        <button type="button" data-fo-cat="<?php echo esc_attr($slug); ?>"><span><?php echo esc_html($label); ?></span><em><?php echo esc_html($counts[$slug]); ?></em></button>
+                    <?php endforeach; ?>
+                </nav>
+                <div class="fo-gallery-main">
+                    <div class="fo-gallery-tools">
+                        <label class="fo-search"><?php echo $icon('search'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><input type="search" id="fo-template-search" placeholder="<?php esc_attr_e('Search templates…', 'formorbit'); ?>" aria-label="<?php esc_attr_e('Search templates', 'formorbit'); ?>"></label>
+                        <div class="fo-chips" role="group" aria-label="<?php esc_attr_e('Filter by feature', 'formorbit'); ?>">
+                            <?php foreach ($filters as $slug => $label) : ?><button type="button" class="fo-chip" data-fo-feature="<?php echo esc_attr($slug); ?>" aria-pressed="false"><?php echo esc_html($label); ?></button><?php endforeach; ?>
+                        </div>
+                    </div>
+                    <p class="fo-gallery-count" aria-live="polite"></p>
+                    <div class="fo-template-grid">
+                        <?php foreach ($templates as $key => $template) :
+                            $install = wp_nonce_url(admin_url('admin-post.php?action=formorbit_install_template&template=' . rawurlencode($key)), 'formorbit_install_template_' . $key);
+                            $search = strtolower($template['name'] . ' ' . $template['description'] . ' ' . ($categories[$template['category']] ?? ''));
+                            ?>
+                            <article class="fo-template" data-category="<?php echo esc_attr($template['category']); ?>" data-features="<?php echo esc_attr(implode(' ', $template['features'])); ?>" data-search="<?php echo esc_attr($search); ?>">
+                                <button type="button" class="fo-template-shot" data-fo-preview="<?php echo esc_attr($key); ?>" aria-label="<?php echo esc_attr(sprintf(/* translators: %s: template name */ __('Preview %s', 'formorbit'), $template['name'])); ?>">
+                                    <?php echo FormOrbit_Templates::preview($template); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building. ?>
+                                    <span class="fo-template-hover"><span class="button"><?php echo $icon('eye'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e('Preview', 'formorbit'); ?></span></span>
+                                </button>
+                                <div class="fo-template-body">
+                                    <div class="fo-template-title"><h2><?php echo esc_html($template['name']); ?></h2><?php if (!empty($template['needs_pro']) && !$pro) : ?><span class="fo-pro-tag" data-fo-tip="<?php esc_attr_e('The form works in the free plugin. Collecting payments needs a FormOrbit Pro gateway.', 'formorbit'); ?>"><?php esc_html_e('Payments with Pro', 'formorbit'); ?></span><?php endif; ?></div>
+                                    <p><?php echo esc_html($template['description']); ?></p>
+                                    <div class="fo-template-meta">
+                                        <span><?php echo esc_html(sprintf(_n('%d field', '%d fields', $template['field_count'], 'formorbit'), $template['field_count'])); ?></span>
+                                        <?php if ($template['page_count'] > 1) : ?><span><?php echo esc_html(sprintf(_n('%d step', '%d steps', $template['page_count'], 'formorbit'), $template['page_count'])); ?></span><?php endif; ?>
+                                        <?php foreach (array_intersect(array('logic', 'calculations', 'uploads', 'signature'), $template['features']) as $feature) : ?><span><?php echo esc_html($filters[$feature]); ?></span><?php endforeach; ?>
+                                    </div>
+                                    <div class="fo-template-actions"><a class="button button-primary" href="<?php echo esc_url($install); ?>"><?php esc_html_e('Use template', 'formorbit'); ?></a><button type="button" class="button" data-fo-preview="<?php echo esc_attr($key); ?>"><?php esc_html_e('Preview', 'formorbit'); ?></button></div>
+                                </div>
+                                <template class="fo-template-full"><?php echo FormOrbit_Templates::preview($template, true); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building. ?></template>
+                                <script type="application/json" class="fo-template-data"><?php echo wp_json_encode(array('name' => $template['name'], 'description' => $template['description'], 'install' => $install, 'category' => $categories[$template['category']] ?? '')); ?></script>
+                            </article>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="fo-empty fo-gallery-empty" hidden><span class="fo-empty-icon"><?php echo $icon('search'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span><h2><?php esc_html_e('No templates match', 'formorbit'); ?></h2><p><?php esc_html_e('Try another search or clear the filters. You can always start from a blank form.', 'formorbit'); ?></p><button type="button" class="button" id="fo-gallery-reset"><?php esc_html_e('Clear filters', 'formorbit'); ?></button></div>
+                </div>
+            </div>
+            <div class="fo-dialog fo-template-dialog" id="fo-template-dialog" role="dialog" aria-modal="true" aria-labelledby="fo-template-dialog-title" hidden>
+                <div class="fo-dialog-panel">
+                    <header><div><span class="fo-template-dialog-cat"></span><h2 id="fo-template-dialog-title"></h2><p></p></div><button type="button" class="fo-icon-btn" data-fo-close aria-label="<?php esc_attr_e('Close preview', 'formorbit'); ?>"><?php echo $icon('x'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button></header>
+                    <div class="fo-template-dialog-body"></div>
+                    <footer><button type="button" class="button" data-fo-close><?php esc_html_e('Close', 'formorbit'); ?></button><a class="button button-primary fo-template-dialog-install" href="#"><?php esc_html_e('Use this template', 'formorbit'); ?></a></footer>
+                </div>
+            </div>
         </div>
         <?php
-    }
-
-    private function free_templates() {
-        return apply_filters('webform_templates', array(
-            'contact' => array('name' => __('Contact Form', 'formorbit'), 'description' => __('Name, email, phone, and message.', 'formorbit'), 'icon' => 'dashicons-email-alt', 'schema' => array($this->template_stage(__('Contact Us', 'formorbit'), array($this->template_field('name', 'text', __('Name', 'formorbit'), true), $this->template_field('email', 'email', __('Email', 'formorbit'), true), $this->template_field('phone', 'phone', __('Phone', 'formorbit')), $this->template_field('message', 'textarea', __('Message', 'formorbit'), true))))),
-            'feedback' => array('name' => __('Customer Feedback', 'formorbit'), 'description' => __('Satisfaction poll and written feedback.', 'formorbit'), 'icon' => 'dashicons-format-chat', 'schema' => array($this->template_stage(__('Your Feedback', 'formorbit'), array($this->template_field('satisfaction', 'poll', __('How satisfied are you?', 'formorbit'), true, array(__('Very satisfied', 'formorbit'), __('Satisfied', 'formorbit'), __('Neutral', 'formorbit'), __('Dissatisfied', 'formorbit'))), $this->template_field('feedback', 'textarea', __('What can we improve?', 'formorbit')))))),
-            'job-application' => array('name' => __('Job Application', 'formorbit'), 'description' => __('Applicant details, role, résumé, and consent.', 'formorbit'), 'icon' => 'dashicons-businessperson', 'schema' => array($this->template_stage(__('Applicant Details', 'formorbit'), array($this->template_field('name', 'text', __('Full name', 'formorbit'), true), $this->template_field('email', 'email', __('Email', 'formorbit'), true), $this->template_field('role', 'select', __('Position', 'formorbit'), true, array(__('Developer', 'formorbit'), __('Designer', 'formorbit'), __('Marketing', 'formorbit'))))), $this->template_stage(__('Application', 'formorbit'), array($this->template_field('resume', 'file', __('Résumé', 'formorbit'), true), $this->template_field('cover', 'textarea', __('Cover letter', 'formorbit')), $this->template_field('consent', 'consent', __('I consent to the processing of my application.', 'formorbit'), true))))),
-            'event-registration' => array('name' => __('Event Registration', 'formorbit'), 'description' => __('Attendee information and session choice.', 'formorbit'), 'icon' => 'dashicons-calendar-alt', 'schema' => array($this->template_stage(__('Registration', 'formorbit'), array($this->template_field('name', 'text', __('Attendee name', 'formorbit'), true), $this->template_field('email', 'email', __('Email', 'formorbit'), true), $this->template_field('session', 'radio', __('Preferred session', 'formorbit'), true, array(__('Morning', 'formorbit'), __('Afternoon', 'formorbit'))), $this->template_field('notes', 'textarea', __('Accessibility or dietary needs', 'formorbit')))))),
-            'quote-request' => array('name' => __('Request a Quote', 'formorbit'), 'description' => __('Project type, budget, timing, and requirements.', 'formorbit'), 'icon' => 'dashicons-money-alt', 'schema' => array($this->template_stage(__('Project', 'formorbit'), array($this->template_field('service', 'select', __('Service needed', 'formorbit'), true, array(__('Website', 'formorbit'), __('Ecommerce', 'formorbit'), __('Marketing', 'formorbit'), __('Other', 'formorbit'))), $this->template_field('budget', 'select', __('Budget range', 'formorbit'), true, array(__('Under $1,000', 'formorbit'), __('$1,000–$5,000', 'formorbit'), __('$5,000+', 'formorbit'))), $this->template_field('details', 'textarea', __('Project details', 'formorbit'), true))), $this->template_stage(__('Contact', 'formorbit'), array($this->template_field('name', 'text', __('Name', 'formorbit'), true), $this->template_field('email', 'email', __('Email', 'formorbit'), true))))),
-            'newsletter' => array('name' => __('Newsletter Signup', 'formorbit'), 'description' => __('Simple email subscription with consent.', 'formorbit'), 'icon' => 'dashicons-megaphone', 'schema' => array($this->template_stage(__('Stay Updated', 'formorbit'), array($this->template_field('name', 'text', __('Name', 'formorbit')), $this->template_field('email', 'email', __('Email', 'formorbit'), true), $this->template_field('consent', 'consent', __('I agree to receive email updates.', 'formorbit'), true))))),
-            'support-request' => array('name' => __('Support Request', 'formorbit'), 'description' => __('Issue details, priority, and attachment.', 'formorbit'), 'icon' => 'dashicons-sos', 'schema' => array($this->template_stage(__('Support Ticket', 'formorbit'), array($this->template_field('email', 'email', __('Email', 'formorbit'), true), $this->template_field('priority', 'select', __('Priority', 'formorbit'), true, array(__('Low', 'formorbit'), __('Normal', 'formorbit'), __('Urgent', 'formorbit'))), $this->template_field('issue', 'textarea', __('Describe the issue', 'formorbit'), true), $this->template_field('attachment', 'file', __('Screenshot or document', 'formorbit')))))),
-            'survey' => array('name' => __('Product Survey', 'formorbit'), 'description' => __('Three quick polls with an open comment.', 'formorbit'), 'icon' => 'dashicons-chart-bar', 'schema' => array($this->template_stage(__('Product Survey', 'formorbit'), array($this->template_field('ease', 'poll', __('How easy is the product to use?', 'formorbit'), true, array('1', '2', '3', '4', '5')), $this->template_field('recommend', 'poll', __('Would you recommend it?', 'formorbit'), true, array(__('Yes', 'formorbit'), __('Maybe', 'formorbit'), __('No', 'formorbit'))), $this->template_field('favorite', 'textarea', __('What is your favorite feature?', 'formorbit')))))),
-            'quiz' => array('name' => __('Simple Knowledge Quiz', 'formorbit'), 'description' => __('A ready-to-edit scored three-question quiz.', 'formorbit'), 'icon' => 'dashicons-welcome-learn-more', 'schema' => array($this->template_stage(__('Quick Quiz', 'formorbit'), array($this->template_field('q1', 'quiz', __('What is the capital of France?', 'formorbit'), true, array(__('Paris', 'formorbit'), __('Rome', 'formorbit'), __('Madrid', 'formorbit')), __('Paris', 'formorbit')), $this->template_field('q2', 'quiz', __('How many days are in a leap year?', 'formorbit'), true, array('365', '366', '367'), '366'), $this->template_field('q3', 'quiz', __('Which planet is known as the Red Planet?', 'formorbit'), true, array(__('Mars', 'formorbit'), __('Venus', 'formorbit'), __('Jupiter', 'formorbit')), __('Mars', 'formorbit')))))),
-            'volunteer' => array('name' => __('Volunteer Registration', 'formorbit'), 'description' => __('Availability, interests, and contact details.', 'formorbit'), 'icon' => 'dashicons-groups', 'schema' => array($this->template_stage(__('Volunteer With Us', 'formorbit'), array($this->template_field('name', 'text', __('Name', 'formorbit'), true), $this->template_field('email', 'email', __('Email', 'formorbit'), true), $this->template_field('interests', 'checkbox', __('Areas of interest', 'formorbit'), true, array(__('Events', 'formorbit'), __('Fundraising', 'formorbit'), __('Community outreach', 'formorbit'))), $this->template_field('availability', 'textarea', __('Availability', 'formorbit')))))),
-        ));
-    }
-
-    private function template_stage($title, $fields) {
-        return array('id' => 'stage_' . wp_generate_password(8, false, false), 'title' => $title, 'fields' => $fields);
-    }
-
-    private function template_field($id, $type, $label, $required = false, $options = array(), $correct_answer = '') {
-        return array('id' => $id . '_' . wp_generate_password(6, false, false), 'type' => $type, 'label' => $label, 'placeholder' => '', 'required' => $required, 'options' => $options, 'allowed_extensions' => 'jpg,jpeg,png,pdf,doc,docx', 'max_size' => 5, 'correct_answer' => $correct_answer, 'points' => 1, 'condition' => array('enabled' => false, 'field_id' => '', 'operator' => 'equals', 'value' => ''));
     }
 
     public function pro_page() {

@@ -191,7 +191,7 @@
         const width = field.style && field.style.width ? String(field.style.width) : '100';
         const widthValues = { auto: 'auto', 100: '100%', 75: '74%', 50: '49%', 33: '32%' };
         const widthStyle = layoutToolsEnabled ? ` style="--preview-width:${widthValues[width] || '100%'}"` : '';
-        const widthClass = layoutToolsEnabled && width === 'auto' ? 'is-width-auto' : '';
+        const widthClass = (layoutToolsEnabled && width === 'auto' ? 'is-width-auto' : '') + (['50', '33', '25'].includes(String(width)) ? ' is-narrow' : '');
         const iconClass = field.icon && registeredFieldIcons[field.icon] ? registeredFieldIcons[field.icon] : '';
         const icon = iconClass ? `<span class="dashicons ${escapeHtml(iconClass)} webform-field-icon" aria-hidden="true"></span>` : '';
         const layoutControls = layoutToolsEnabled && field.id === selectedId ? `<div class="webform-card-widths" role="group" aria-label="Field layout"><button type="button" data-card-resize="-1" title="Make field narrower" aria-label="Make field narrower">−</button><button type="button" data-card-width="auto" class="${width === 'auto' ? 'is-active' : ''}" title="Fill available row space"><span class="dashicons dashicons-editor-expand" aria-hidden="true"></span>${width === 'auto' ? 'Auto' : width + '%'}</button><button type="button" data-card-resize="1" title="Make field wider" aria-label="Make field wider">＋</button><button type="button" data-card-row="1" class="${field.row_start ? 'is-active' : ''}" title="Start a new row" aria-label="Start a new row"><span class="dashicons dashicons-arrow-down-alt" aria-hidden="true"></span></button></div>` : '';
@@ -205,7 +205,7 @@
             </div>`;
         return `${field.row_start && layoutToolsEnabled ? '<span class="webform-row-break" aria-hidden="true"></span>' : ''}<div class="webform-field-card webform-field-card-${escapeHtml(field.type)} ${widthClass} ${isSelected ? 'is-selected' : ''} ${multi.has(field.id) ? 'is-multi' : ''}" data-id="${escapeHtml(field.id)}"${widthStyle} tabindex="0" aria-label="${escapeHtml((fieldLabels[field.type] || field.type) + ': ' + (field.label || ''))}">
             <span class="webform-drag" aria-hidden="true" title="Drag to reorder">${ico('drag')}</span>
-            <div class="webform-field-preview" style="${fieldPreviewStyle(field)}"><strong>${icon}${escapeHtml(field.label)}${field.required ? ' <em>*</em>' : ''}</strong>${preview(field)}</div>
+            <div class="webform-field-preview" style="${fieldPreviewStyle(field)}"><strong>${icon}${escapeHtml(field.label)}${field.required ? ' <em>*</em>' : ''}</strong>${preview(field)}${field.help ? `<small class="fo-card-help">${escapeHtml(field.help)}</small>` : ''}</div>
             <span class="webform-type">${hasLogic ? `<i class="fo-logic-flag" title="Has conditional logic">${ico('logic')}</i>` : ''}${escapeHtml(fieldLabels[field.type] || field.type)}</span>
             ${tools}
             ${layoutControls}
@@ -399,6 +399,7 @@
             <label>Label<input type="text" data-prop="label" value="${escapeHtml(field.label)}"></label>
             ${!['hidden', 'html', 'heading', 'consent', 'captcha'].includes(field.type) ? `<label class="webform-check"><input type="checkbox" data-prop="hide_label" ${field.hide_label ? 'checked' : ''}> Hide label on public form</label>` : ''}
             ${!['name', 'heading', 'consent', 'file', 'hidden', 'html', 'captcha', 'rating', 'slider'].includes(field.type) && !choices ? `<label>Placeholder<input type="text" data-prop="placeholder" value="${escapeHtml(field.placeholder || '')}"></label>` : ''}
+            ${!['hidden', 'html', 'heading', 'divider'].includes(field.type) ? `<label>Help text <small>Optional</small><input type="text" data-prop="help" maxlength="300" value="${escapeHtml(field.help || '')}" placeholder="Shown under the field"></label>` : ''}
             ${choices ? `<label>Options <small>One per line</small><textarea rows="6" data-prop="options">${escapeHtml((field.options || []).join('\n'))}</textarea></label>` : ''}
             ${['radio', 'checkbox', 'poll', 'quiz'].includes(field.type) ? `<label>Option columns<select data-prop="choice_columns">${[1, 2, 3, 4].map((column) => `<option value="${column}" ${Number(field.choice_columns || 1) === column ? 'selected' : ''}>${column}</option>`).join('')}</select></label>` : ''}
             ${field.type === 'quiz' ? `<label>Correct answer<select data-prop="correct_answer"><option value="">Choose answer</option>${(field.options || []).map((option) => `<option value="${escapeHtml(option)}" ${field.correct_answer === option ? 'selected' : ''}>${escapeHtml(option)}</option>`).join('')}</select></label><label>Points<input type="number" min="1" max="100" data-prop="points" value="${Number(field.points || 1)}"></label>` : ''}
@@ -426,7 +427,7 @@
     function createField(type) {
         const extensionDefaults = fieldExtensions[type] && typeof fieldExtensions[type].defaults === 'function' ? fieldExtensions[type].defaults() : {};
         return Object.assign({
-            id: uid('field'), type, label: fieldLabels[type], placeholder: '', hide_label: false,
+            id: uid('field'), type, label: fieldLabels[type], placeholder: '', help: '', hide_label: false,
             required: ['consent', 'captcha'].includes(type), options: choiceTypes.includes(type) ? ['Option 1', 'Option 2'] : [],
             choice_columns: 1, allowed_extensions: 'jpg,jpeg,png,pdf,doc,docx', max_size: 5,
             correct_answer: '', points: 1, default_value: '', html: '<p>Add your content here.</p>',
@@ -1070,5 +1071,9 @@
     };
     load();
     checkRestore();
+    if (/[?&]fo_installed=1/.test(window.location.search)) {
+        notify('Template added. Make it yours, then publish or embed it.', 'success');
+        if (window.history.replaceState) window.history.replaceState(null, '', window.location.href.replace(/&fo_installed=1/, ''));
+    }
     $('#webform-status').data('saved', $('#webform-status').val());
 }(jQuery));
