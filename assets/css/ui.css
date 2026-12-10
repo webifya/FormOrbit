@@ -657,3 +657,15 @@ body.fo-modal-open { overflow: hidden; }
 .fo-ui .wrap .fo-tp .fo-tp-field > label, .fo-ui .wrap .fo-tp .fo-tp-calc label { color: var(--tp-text); }
 .fo-ui .wrap .fo-tp-l-underline .fo-tp-field > label { color: color-mix(in srgb, var(--tp-text) 80%, transparent); }
 .fo-ui .wrap .fo-tp-l-split .fo-tp-field > label { white-space: normal; overflow: visible; }
+
+/* 7.1 template gallery: editions */
+.fo-ui .fo-segmented,.fo-segmented{background:#f0f0f1;border-radius:9px;display:inline-flex;gap:2px;padding:3px}
+.fo-segmented button{background:transparent;border:0;border-radius:7px;color:#50575e;cursor:pointer;font:inherit;font-size:13px;font-weight:600;padding:6px 12px}
+.fo-segmented button[aria-pressed="true"]{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12);color:#1d2327}
+.fo-edition-tag{border-radius:999px;display:inline-block;flex:0 0 auto;font-size:10px;font-weight:800;letter-spacing:.08em;line-height:1;padding:4px 8px;text-transform:uppercase}
+.fo-edition-tag.is-pro{background:linear-gradient(135deg,#6d4aff,#b04aff);color:#fff}
+.fo-template.is-pro .fo-template-shot{box-shadow:inset 0 0 0 1px rgba(109,74,255,.25)}
+.fo-template-title{align-items:center;display:flex;flex-wrap:wrap;gap:8px}
+.fo-template-upsell{align-items:center;background:linear-gradient(160deg,#f6f2ff,#fff 60%);border:1px dashed #c8b8ff;border-radius:14px;display:flex;padding:28px}
+.fo-template-upsell h2{font-size:18px;margin:10px 0 6px}
+.fo-template-upsell p{color:#50575e;margin:0 0 14px}

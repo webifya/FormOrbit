@@ -16,10 +16,15 @@ add_filter('webform_style_presets', function ($presets) {
 });
 add_action('webform_builder_style_controls', function ($settings) {
     echo '<label>' . esc_html__('Page heading size (px)', 'formorbit') . '<input id="formorbit-stage-font-size" type="number" min="12" max="72" value="' . esc_attr($settings['stage_font_size'] ?? 24) . '"></label><label><input type="checkbox" id="formorbit-hide-stage-name" ' . checked(!empty($settings['hide_stage_name']), true, false) . '> ' . esc_html__('Hide page names on public form', 'formorbit') . '</label>';
+    $progress = $settings['progress_style'] ?? 'steps';
+    echo '<label>' . esc_html__('Multi-step progress', 'formorbit') . '<select id="formorbit-progress-style">';
+    foreach (array('steps' => __('Bar with page names', 'formorbit'), 'bar' => __('Bar with step count', 'formorbit'), 'dots' => __('Dots', 'formorbit'), 'counter' => __('Step counter only', 'formorbit'), 'none' => __('Hidden', 'formorbit')) as $value => $label) echo '<option value="' . esc_attr($value) . '"' . selected($progress, $value, false) . '>' . esc_html($label) . '</option>';
+    echo '</select></label>';
 });
 add_filter('webform_sanitize_form_settings', function ($clean, $settings) {
     $clean['stage_font_size'] = max(12, min(72, absint($settings['stage_font_size'] ?? 24)));
     $clean['hide_stage_name'] = !empty($settings['hide_stage_name']);
+    $clean['progress_style'] = in_array($settings['progress_style'] ?? 'steps', array('steps', 'bar', 'dots', 'counter', 'none'), true) ? ($settings['progress_style'] ?? 'steps') : 'steps';
     $alignment = $settings['submit_alignment'] ?? 'center';
     $clean['submit_alignment'] = in_array($alignment, array('left', 'center', 'right', 'full'), true) ? $alignment : 'center';
     return $clean;

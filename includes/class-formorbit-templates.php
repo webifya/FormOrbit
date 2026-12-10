@@ -24,6 +24,13 @@ class FormOrbit_Templates {
             'applications' => __('Applications', 'formorbit'),
             'calculators' => __('Calculators & assessments', 'formorbit'),
             'documents' => __('Files & documents', 'formorbit'),
+            'finance' => __('Finance & insurance', 'formorbit'),
+            'property' => __('Real estate', 'formorbit'),
+            'health' => __('Healthcare & wellness', 'formorbit'),
+            'travel' => __('Hotels & travel', 'formorbit'),
+            'education' => __('Education & admissions', 'formorbit'),
+            'quizzes' => __('Quizzes & questionnaires', 'formorbit'),
+            'industry' => __('Industry-specific', 'formorbit'),
             'other' => __('More templates', 'formorbit'),
         );
     }
@@ -59,7 +66,7 @@ class FormOrbit_Templates {
     /* Builders                                                            */
     /* ------------------------------------------------------------------ */
 
-    private static function f($id, $type, $label, $args = array()) {
+    public static function f($id, $type, $label, $args = array()) {
         $field = array(
             'id' => sanitize_key($id),
             'type' => $type,
@@ -89,7 +96,7 @@ class FormOrbit_Templates {
             'row_start' => !empty($args['row']),
             'condition' => array('enabled' => false, 'action' => 'show', 'match' => 'all', 'field_id' => '', 'operator' => 'equals', 'value' => '', 'rules' => array()),
         );
-        foreach (array('formula', 'decimal_places', 'currency_code', 'currency_symbol', 'price_amount', 'signature_mode', 'repeater_min', 'repeater_max', 'repeater_button', 'children', 'group_columns', 'icon', 'address_default_country', 'phone_country', 'suggested') as $key) {
+        foreach (array('formula', 'decimal_places', 'currency_code', 'currency_symbol', 'price_amount', 'signature_mode', 'repeater_min', 'repeater_max', 'repeater_button', 'children', 'group_columns', 'icon', 'address_default_country', 'phone_country', 'suggested', 'rating_max', 'rating_icon', 'rating_size', 'rating_color', 'rating_low_label', 'rating_high_label', 'slider_default', 'slider_prefix', 'slider_suffix', 'slider_show_bounds', 'name_format', 'choice_columns') as $key) {
             if (array_key_exists($key, $args)) $field[$key] = $args[$key];
         }
         if (!empty($args['show_if'])) {
@@ -100,7 +107,7 @@ class FormOrbit_Templates {
         return $field;
     }
 
-    private static function page($id, $title, $fields) {
+    public static function page($id, $title, $fields) {
         return array('id' => 'step_' . sanitize_key($id), 'title' => $title, 'fields' => $fields);
     }
 
@@ -124,11 +131,13 @@ class FormOrbit_Templates {
         if (array_filter($fields, function ($field) { return !empty($field['condition']['enabled']); })) $features[] = 'logic';
         if (in_array('signature', $types, true)) $features[] = 'signature';
         $template['features'] = $features;
-        // Every template installs in the free plugin. Payment collection itself needs a Pro gateway.
-        $template['pro'] = false;
-        $template['needs_pro'] = in_array('payments', $features, true);
-        $template['settings'] = array_merge(array('button_text_color' => '#ffffff', 'confirmation_type' => 'message'), $template['settings'] ?? array(), self::design($key));
-        $template['design'] = self::design($key);
+        // Core templates install in the free plugin; Pro adds its own, marked 'pro'.
+        $template['pro'] = !empty($template['pro']);
+        $template['needs_pro'] = !$template['pro'] && in_array('payments', $features, true);
+        $design = self::design($key);
+        if (!$design && !empty($template['design_row']) && is_array($template['design_row'])) $design = self::design_settings($template['design_row']);
+        $template['settings'] = array_merge(array('button_text_color' => '#ffffff', 'confirmation_type' => 'message'), $template['settings'] ?? array(), $design);
+        $template['design'] = $design;
         return $template;
     }
 
@@ -137,8 +146,8 @@ class FormOrbit_Templates {
      * shape, layout and call to action. Values stay inside the ranges the
      * style sanitizer accepts and use system font stacks only.
      */
-    public static function design($key) {
-        $fonts = array(
+    public static function fonts() {
+        return array(
             'sys' => 'system-ui,-apple-system,sans-serif',
             'geo' => '"Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif',
             'hum' => '"Gill Sans","Gill Sans MT",Calibri,"Trebuchet MS",sans-serif',
@@ -148,7 +157,13 @@ class FormOrbit_Templates {
             'pal' => '"Palatino Linotype",Palatino,"Book Antiqua",serif',
             'book' => '"Iowan Old Style",Charter,"Bitstream Charter",Georgia,serif',
             'arial' => 'Arial,sans-serif',
+            'did' => 'Didot,"Bodoni MT","Noto Serif Display",Georgia,serif',
+            'cond' => '"Avenir Next Condensed","Arial Narrow","Roboto Condensed",sans-serif',
+            'ver' => 'Verdana,Geneva,sans-serif',
         );
+    }
+
+    public static function design($key) {
         // preset, layout, font, accent, form bg, field bg, text, border, field radius, button radius, form radius, width, submit alignment, label weight, button text
         $table = array(
             'contact' => array('modern', 'stacked', 'geo', '#4f46e5', '#ffffff', '#ffffff', '#1e1b4b', '#e0e0f0', 8, 8, 14, 640, 'left', 600),
@@ -193,7 +208,22 @@ class FormOrbit_Templates {
             'warranty-claim' => array('contrast', 'split', 'sys', '#b91c1c', '#ffffff', '#ffffff', '#111111', '#111111', 2, 2, 0, 800, 'right', 700),
         );
         if (!isset($table[$key])) return array();
-        $d = $table[$key];
+        return self::design_settings($table[$key]);
+    }
+
+    /**
+     * Expands a compact design row (see design()) into form settings. Public so
+     * add-ons can describe template designs the same way.
+     */
+    public static function design_settings($d) {
+        $fonts = self::fonts();
+        $extra = array();
+        if (isset($d['progress'])) { $extra['progress_style'] = $d['progress']; unset($d['progress']); }
+        if (isset($d['hide_pages'])) { $extra['hide_stage_name'] = (bool) $d['hide_pages']; unset($d['hide_pages']); }
+        if (isset($d['heading'])) { $extra['stage_font_size'] = (int) $d['heading']; unset($d['heading']); }
+        if (isset($d['size'])) { $extra['base_font_size'] = (int) $d['size']; unset($d['size']); }
+        $d = array_values((array) $d) + array('modern', 'stacked', 'sys', '#6c4bd4', '#ffffff', '#ffffff', '#1d2327', '#dfe1e6', 8, 8, 12, 720, 'center', 600);
+        if (!isset($fonts[$d[2]])) $d[2] = 'sys';
         $button_text = $d[14] ?? '#ffffff';
         return array(
             'style_preset' => $d[0], 'form_layout' => $d[1], 'font_family' => $fonts[$d[2]], 'accent_color' => $d[3],
@@ -202,7 +232,7 @@ class FormOrbit_Templates {
             'submit_alignment' => $d[12], 'label_weight' => $d[13], 'button_text_color' => $button_text,
             'submit_background' => $d[3], 'submit_hover_background' => self::shade($d[3]), 'submit_text_color' => $button_text, 'submit_border_color' => $d[3],
             'form_padding' => $d[1] === 'card' ? 28 : ($d[11] >= 800 ? 36 : 28),
-        );
+        ) + $extra;
     }
 
     private static function shade($hex) {

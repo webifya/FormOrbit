@@ -65,21 +65,24 @@
         const grid = document.querySelector('.fo-template-grid');
         if (!grid) return;
         const cards = Array.prototype.slice.call(grid.querySelectorAll('.fo-template'));
+        const realCount = cards.filter(function (card) { return !card.classList.contains('fo-template-upsell'); }).length;
         const search = document.getElementById('fo-template-search');
         const count = document.querySelector('.fo-gallery-count');
         const empty = document.querySelector('.fo-gallery-empty');
-        const state = { cat: '', term: '', features: [] };
+        const state = { cat: '', term: '', features: [], edition: '' };
         function apply() {
             let shown = 0;
             cards.forEach(function (card) {
                 const features = (card.getAttribute('data-features') || '').split(' ');
-                const ok = (!state.cat || card.getAttribute('data-category') === state.cat)
+                if (card.classList.contains('fo-template-upsell')) { card.hidden = !!(state.cat || state.term || state.features.length || state.edition === 'pro'); return; }
+                const ok = (!state.edition || card.getAttribute('data-edition') === state.edition)
+                    && (!state.cat || card.getAttribute('data-category') === state.cat)
                     && (!state.term || card.getAttribute('data-search').indexOf(state.term) !== -1)
                     && state.features.every(function (f) { return features.indexOf(f) !== -1; });
                 card.hidden = !ok;
                 if (ok) shown++;
             });
-            if (count) count.textContent = shown === cards.length ? '' : shown + (shown === 1 ? ' template' : ' templates');
+            if (count) count.textContent = shown === realCount ? '' : shown + (shown === 1 ? ' template' : ' templates');
             if (empty) empty.hidden = shown > 0;
         }
         document.querySelectorAll('[data-fo-cat]').forEach(function (button) {
@@ -99,9 +102,17 @@
             });
         });
         if (search) search.addEventListener('input', function () { state.term = search.value.trim().toLowerCase(); apply(); });
+        document.querySelectorAll('[data-fo-edition]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                document.querySelectorAll('[data-fo-edition]').forEach(function (b) { b.setAttribute('aria-pressed', b === button ? 'true' : 'false'); });
+                state.edition = button.getAttribute('data-fo-edition');
+                apply();
+            });
+        });
         const reset = document.getElementById('fo-gallery-reset');
         if (reset) reset.addEventListener('click', function () {
-            state.cat = ''; state.term = ''; state.features = [];
+            state.cat = ''; state.term = ''; state.features = []; state.edition = '';
+            document.querySelectorAll('[data-fo-edition]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-fo-edition') ? 'false' : 'true'); });
             if (search) search.value = '';
             document.querySelectorAll('[data-fo-feature]').forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
             document.querySelectorAll('[data-fo-cat]').forEach(function (b) { b.classList.toggle('is-active', !b.getAttribute('data-fo-cat')); });
@@ -119,7 +130,10 @@
             dialog.querySelector('h2').textContent = data.name;
             dialog.querySelector('header p').textContent = data.description;
             dialog.querySelector('.fo-template-dialog-cat').textContent = data.category;
-            dialog.querySelector('.fo-template-dialog-install').href = data.install;
+            const install = dialog.querySelector('.fo-template-dialog-install');
+            install.href = data.install;
+            install.textContent = data.installLabel || 'Use this template';
+            if (data.locked && data.install.indexOf(window.location.origin) !== 0) { install.target = '_blank'; install.rel = 'noopener noreferrer'; } else { install.removeAttribute('target'); install.removeAttribute('rel'); }
             const body = dialog.querySelector('.fo-template-dialog-body');
             body.innerHTML = '';
             body.appendChild(card.querySelector('template.fo-template-full').content.cloneNode(true));

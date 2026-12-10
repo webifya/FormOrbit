@@ -9,6 +9,7 @@
         event.detail.custom_css = $('#webform-custom-css').val() || '';
         event.detail.stage_font_size = $('#formorbit-stage-font-size').val();
         event.detail.hide_stage_name = $('#formorbit-hide-stage-name').is(':checked');
+        if ($('#formorbit-progress-style').length) event.detail.progress_style = $('#formorbit-progress-style').val() || 'steps';
     });
     function refresh() {
         $('.formorbit-editor-actions').remove();

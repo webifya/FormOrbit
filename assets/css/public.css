@@ -676,3 +676,31 @@
 .webform-public .webform-name-fields-1 label > span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(1px,1px,1px,1px)}
 .webform-public .webform-name-fields input{width:100%;box-sizing:border-box}
 .webform-public fieldset.webform-field{min-width:0}
+
+/* 7.1 progress styles ----------------------------------------------------- */
+.webform-public .webform-step-counter{display:none;font-size:.8125em;font-variant-numeric:tabular-nums;font-weight:600;margin:0 0 8px;color:color-mix(in srgb,var(--wf-text) 65%,transparent)}
+.webform-public.webform-progress-style-bar .webform-steps{display:none}
+.webform-public.webform-progress-style-bar .webform-step-counter{display:block;order:-1}
+.webform-public.webform-progress-style-dots .webform-progress{display:none}
+.webform-public.webform-progress-style-dots .webform-steps{gap:8px;justify-content:center}
+.webform-public.webform-progress-style-dots .webform-steps li{flex:0 0 auto;font-size:0;height:8px;width:8px;border-radius:999px;background:color-mix(in srgb,var(--wf-text) 18%,transparent);padding:0;transition:width .25s ease,background-color .25s ease}
+.webform-public.webform-progress-style-dots .webform-steps li::before{display:none}
+.webform-public.webform-progress-style-dots .webform-steps li.is-complete{background:color-mix(in srgb,var(--wf-accent) 55%,transparent)}
+.webform-public.webform-progress-style-dots .webform-steps li.is-active{background:var(--wf-accent);width:28px}
+.webform-public.webform-progress-style-counter .webform-progress,.webform-public.webform-progress-style-counter .webform-steps{display:none}
+.webform-public.webform-progress-style-counter .webform-step-counter{display:block;color:var(--wf-accent);font-size:.95em;letter-spacing:.04em}
+.webform-public.webform-progress-style-none .webform-progress,.webform-public.webform-progress-style-none .webform-steps{display:none}
+.webform-public.is-complete .webform-step-counter{display:none}
+@media (prefers-reduced-motion:reduce){.webform-public.webform-progress-style-dots .webform-steps li{transition:none}}
+
+/* 7.1 themed radios and checkboxes: follow the form's text and accent colours on light and dark themes */
+.webform-public .webform-choices input[type=radio],.webform-public .webform-choices input[type=checkbox],.webform-public .webform-field-consent input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;width:1.1em;height:1.1em;margin:0;border:1.5px solid color-mix(in srgb,var(--wf-text,#1d2327) 42%,transparent);background:transparent;display:inline-grid;place-content:center;cursor:pointer;transition:border-color .15s ease,background-color .15s ease,box-shadow .15s ease}
+.webform-public .webform-choices input[type=radio]{border-radius:50%}
+.webform-public .webform-choices input[type=checkbox],.webform-public .webform-field-consent input[type=checkbox]{border-radius:4px}
+.webform-public .webform-choices input[type=radio]:checked{border-color:var(--wf-accent);box-shadow:inset 0 0 0 .2em var(--wf-field-bg,#fff),inset 0 0 0 1em var(--wf-accent)}
+.webform-public .webform-choices input[type=checkbox]:checked,.webform-public .webform-field-consent input[type=checkbox]:checked{border-color:var(--wf-accent);background:var(--wf-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.5l3 3 6-6.5'/%3E%3C/svg%3E") center/80% no-repeat}
+.webform-public .webform-choices input:focus-visible,.webform-public .webform-field-consent input:focus-visible{outline:2px solid var(--wf-accent);outline-offset:2px}
+.webform-public .webform-choices input:disabled{opacity:.5;cursor:not-allowed}
+@media (forced-colors:active){.webform-public .webform-choices input,.webform-public .webform-field-consent input{-webkit-appearance:auto;appearance:auto}}
+.webform-public.webform-layout-card > .webform-step-counter { margin: 0; padding: 12px var(--wf-form-padding, 28px) 0; }
+.webform-public.webform-progress-style-bar:not(.webform-layout-card) > .webform-step-counter { margin-top: 10px; }

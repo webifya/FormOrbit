@@ -455,6 +455,10 @@ class Webform_Admin {
             wp_safe_redirect(admin_url('admin.php?page=formorbit-templates&fo_notice=missing'));
             exit;
         }
+        if (!empty($template['pro']) && !apply_filters('formorbit_pro_templates_enabled', false)) {
+            wp_safe_redirect(admin_url('admin.php?page=formorbit-templates&fo_notice=pro'));
+            exit;
+        }
         $form_id = wp_insert_post(array('post_title' => sanitize_text_field($template['name']), 'post_type' => 'webform_form', 'post_status' => 'publish'), true);
         if (is_wp_error($form_id)) wp_die(esc_html($form_id->get_error_message()), 500);
         update_post_meta($form_id, '_webform_schema', $this->sanitize_schema($template['schema']));
@@ -1096,6 +1100,9 @@ class Webform_Admin {
         $counts = array_count_values(array_column($templates, 'category'));
         $icon = array('FormOrbit_UI', 'icon');
         $pro = $this->is_pro_active();
+        $pro_templates_enabled = (bool) apply_filters('formorbit_pro_templates_enabled', false);
+        $pro_count = count(array_filter($templates, function ($template) { return !empty($template['pro']); }));
+        $unlock_url = (string) apply_filters('formorbit_pro_templates_unlock_url', 'https://www.webninjallc.com/plugins/formorbit/');
         $filters = array(
             'multistep' => __('Multi-step', 'formorbit'),
             'logic' => __('Conditional logic', 'formorbit'),
@@ -1110,6 +1117,7 @@ class Webform_Admin {
                 <div><h1><?php esc_html_e('Templates', 'formorbit'); ?></h1><p><?php echo esc_html(sprintf(/* translators: %d: number of templates */ __('%d ready-made forms, each with its own layout, logic and confirmation. Install one, then make it yours.', 'formorbit'), count($templates))); ?></p></div>
                 <div class="fo-page-actions"><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=formorbit-builder&blank=1')); ?>"><?php echo $icon('plus'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e('Blank form', 'formorbit'); ?></a></div>
             </div>
+            <?php if (isset($_GET['fo_notice']) && sanitize_key(wp_unslash($_GET['fo_notice'])) === 'pro') : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?><div class="notice notice-warning"><p><?php esc_html_e('Pro templates install with an active FormOrbit Pro license. Forms you already created from them keep working.', 'formorbit'); ?></p></div><?php endif; ?>
             <?php if (isset($_GET['fo_notice']) && sanitize_key(wp_unslash($_GET['fo_notice'])) === 'missing') : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?><div class="notice notice-error"><p><?php esc_html_e('That template is no longer available.', 'formorbit'); ?></p></div><?php endif; ?>
             <div class="fo-gallery">
                 <nav class="fo-gallery-nav" aria-label="<?php esc_attr_e('Template categories', 'formorbit'); ?>">
@@ -1121,6 +1129,7 @@ class Webform_Admin {
                 <div class="fo-gallery-main">
                     <div class="fo-gallery-tools">
                         <label class="fo-search"><?php echo $icon('search'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><input type="search" id="fo-template-search" placeholder="<?php esc_attr_e('Search templates…', 'formorbit'); ?>" aria-label="<?php esc_attr_e('Search templates', 'formorbit'); ?>"></label>
+                        <?php if ($pro_count) : ?><div class="fo-segmented" role="group" aria-label="<?php esc_attr_e('Filter by edition', 'formorbit'); ?>"><button type="button" data-fo-edition="" aria-pressed="true"><?php esc_html_e('All', 'formorbit'); ?></button><button type="button" data-fo-edition="free" aria-pressed="false"><?php echo esc_html(sprintf(__('Free · %d', 'formorbit'), count($templates) - $pro_count)); ?></button><button type="button" data-fo-edition="pro" aria-pressed="false"><?php echo esc_html(sprintf(__('Pro · %d', 'formorbit'), $pro_count)); ?></button></div><?php endif; ?>
                         <div class="fo-chips" role="group" aria-label="<?php esc_attr_e('Filter by feature', 'formorbit'); ?>">
                             <?php foreach ($filters as $slug => $label) : ?><button type="button" class="fo-chip" data-fo-feature="<?php echo esc_attr($slug); ?>" aria-pressed="false"><?php echo esc_html($label); ?></button><?php endforeach; ?>
                         </div>
@@ -1128,28 +1137,31 @@ class Webform_Admin {
                     <p class="fo-gallery-count" aria-live="polite"></p>
                     <div class="fo-template-grid">
                         <?php foreach ($templates as $key => $template) :
-                            $install = wp_nonce_url(admin_url('admin-post.php?action=formorbit_install_template&template=' . rawurlencode($key)), 'formorbit_install_template_' . $key);
-                            $search = strtolower($template['name'] . ' ' . $template['description'] . ' ' . ($categories[$template['category']] ?? ''));
+                            $is_pro_template = !empty($template['pro']);
+                            $locked = $is_pro_template && !$pro_templates_enabled;
+                            $install = $locked ? $unlock_url : wp_nonce_url(admin_url('admin-post.php?action=formorbit_install_template&template=' . rawurlencode($key)), 'formorbit_install_template_' . $key);
+                            $search = strtolower($template['name'] . ' ' . $template['description'] . ' ' . ($categories[$template['category']] ?? '') . ($is_pro_template ? ' pro' : ' free'));
                             ?>
-                            <article class="fo-template" data-category="<?php echo esc_attr($template['category']); ?>" data-features="<?php echo esc_attr(implode(' ', $template['features'])); ?>" data-search="<?php echo esc_attr($search); ?>">
+                            <article class="fo-template<?php echo $is_pro_template ? ' is-pro' : ''; ?>" data-edition="<?php echo $is_pro_template ? 'pro' : 'free'; ?>" data-category="<?php echo esc_attr($template['category']); ?>" data-features="<?php echo esc_attr(implode(' ', $template['features'])); ?>" data-search="<?php echo esc_attr($search); ?>">
                                 <button type="button" class="fo-template-shot" data-fo-preview="<?php echo esc_attr($key); ?>" aria-label="<?php echo esc_attr(sprintf(/* translators: %s: template name */ __('Preview %s', 'formorbit'), $template['name'])); ?>">
                                     <?php echo FormOrbit_Templates::preview($template); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building. ?>
                                     <span class="fo-template-hover"><span class="button"><?php echo $icon('eye'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e('Preview', 'formorbit'); ?></span></span>
                                 </button>
                                 <div class="fo-template-body">
-                                    <div class="fo-template-title"><h2><?php echo esc_html($template['name']); ?></h2><?php if (!empty($template['needs_pro']) && !$pro) : ?><span class="fo-pro-tag" data-fo-tip="<?php esc_attr_e('The form works in the free plugin. Collecting payments needs a FormOrbit Pro gateway.', 'formorbit'); ?>"><?php esc_html_e('Payments with Pro', 'formorbit'); ?></span><?php endif; ?></div>
+                                    <div class="fo-template-title"><h2><?php echo esc_html($template['name']); ?></h2><?php if ($is_pro_template) : ?><span class="fo-edition-tag is-pro"><?php esc_html_e('Pro', 'formorbit'); ?></span><?php endif; ?><?php if (!empty($template['needs_pro']) && !$pro) : ?><span class="fo-pro-tag" data-fo-tip="<?php esc_attr_e('The form works in the free plugin. Collecting payments needs a FormOrbit Pro gateway.', 'formorbit'); ?>"><?php esc_html_e('Payments with Pro', 'formorbit'); ?></span><?php endif; ?></div>
                                     <p><?php echo esc_html($template['description']); ?></p>
                                     <div class="fo-template-meta">
                                         <span><?php echo esc_html(sprintf(_n('%d field', '%d fields', $template['field_count'], 'formorbit'), $template['field_count'])); ?></span>
                                         <?php if ($template['page_count'] > 1) : ?><span><?php echo esc_html(sprintf(_n('%d step', '%d steps', $template['page_count'], 'formorbit'), $template['page_count'])); ?></span><?php endif; ?>
                                         <?php foreach (array_intersect(array('logic', 'calculations', 'uploads', 'signature'), $template['features']) as $feature) : ?><span><?php echo esc_html($filters[$feature]); ?></span><?php endforeach; ?>
                                     </div>
-                                    <div class="fo-template-actions"><a class="button button-primary" href="<?php echo esc_url($install); ?>"><?php esc_html_e('Use template', 'formorbit'); ?></a><button type="button" class="button" data-fo-preview="<?php echo esc_attr($key); ?>"><?php esc_html_e('Preview', 'formorbit'); ?></button></div>
+                                    <div class="fo-template-actions"><?php if ($locked) : ?><a class="button button-primary" href="<?php echo esc_url($install); ?>"<?php echo strpos($install, admin_url()) === 0 ? '' : ' target="_blank" rel="noopener noreferrer"'; ?>><?php echo $pro ? esc_html__('Activate license to use', 'formorbit') : esc_html__('Get Pro to use', 'formorbit'); ?></a><?php else : ?><a class="button button-primary" href="<?php echo esc_url($install); ?>"><?php esc_html_e('Use template', 'formorbit'); ?></a><?php endif; ?><button type="button" class="button" data-fo-preview="<?php echo esc_attr($key); ?>"><?php esc_html_e('Preview', 'formorbit'); ?></button></div>
                                 </div>
                                 <template class="fo-template-full"><?php echo FormOrbit_Templates::preview($template, true); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building. ?></template>
-                                <script type="application/json" class="fo-template-data"><?php echo wp_json_encode(array('name' => $template['name'], 'description' => $template['description'], 'install' => $install, 'category' => $categories[$template['category']] ?? '')); ?></script>
+                                <script type="application/json" class="fo-template-data"><?php echo wp_json_encode(array('name' => $template['name'], 'description' => $template['description'], 'install' => $install, 'locked' => $locked, 'installLabel' => $locked ? ($pro ? __('Activate license to use', 'formorbit') : __('Get Pro to use', 'formorbit')) : __('Use this template', 'formorbit'), 'category' => ($categories[$template['category']] ?? '') . ($is_pro_template ? ' · Pro' : ''))); ?></script>
                             </article>
                         <?php endforeach; ?>
+                        <?php if (!$pro_count && !$pro) : ?><aside class="fo-template fo-template-upsell" data-edition="free" data-category="" data-features="" data-search="pro premium advanced"><div><span class="fo-edition-tag is-pro"><?php esc_html_e('Pro', 'formorbit'); ?></span><h2><?php esc_html_e('60+ advanced templates', 'formorbit'); ?></h2><p><?php esc_html_e('FormOrbit Pro adds conversational questionnaires, quote calculators, loan and insurance applications, patient intake, hotel bookings, admissions, assessments and more.', 'formorbit'); ?></p><a class="button" href="<?php echo esc_url($unlock_url); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('See Pro templates', 'formorbit'); ?></a></div></aside><?php endif; ?>
                     </div>
                     <div class="fo-empty fo-gallery-empty" hidden><span class="fo-empty-icon"><?php echo $icon('search'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span><h2><?php esc_html_e('No templates match', 'formorbit'); ?></h2><p><?php esc_html_e('Try another search or clear the filters. You can always start from a blank form.', 'formorbit'); ?></p><button type="button" class="button" id="fo-gallery-reset"><?php esc_html_e('Clear filters', 'formorbit'); ?></button></div>
                 </div>

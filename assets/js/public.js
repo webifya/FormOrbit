@@ -95,6 +95,8 @@
                 if (bar) bar.style.width = ((index + 1) / stages.length * 100) + '%';
                 const progress = root.querySelector('.webform-progress');
                 if (progress) progress.setAttribute('aria-valuenow', index + 1);
+                const counter = root.querySelector('.webform-step-counter .webform-step-current');
+                if (counter) counter.textContent = String(index + 1);
                 if (initialized) {
                     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
                     root.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
