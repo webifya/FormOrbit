@@ -21,13 +21,13 @@
 
 FormOrbit is a visual form builder for WordPress. Build contact forms, multi-step applications, bookings, surveys, polls and scored quizzes on one drag-and-drop canvas. Publish them anywhere with a shortcode, and keep every entry inside your own WordPress database.
 
-Free and Pro share the complete builder: every field type, template, design control and export format. Pro adds licensed connections to payment gateways, CRMs, calendars, SMS and automation tools.
+Free and Pro share the complete builder: every field type, the 40 core templates, design controls and export formats. Pro adds 75 more templates and licensed connections to payment gateways, CRMs, spreadsheets, chat, project tools, calendars, SMS and automation platforms.
 
 ## Build
 
 <img src=".github/media/builder.png" alt="FormOrbit builder with pages, fields and settings panel" width="100%">
 
-- Drag-and-drop canvas with named pages, a progress bar and desktop, tablet and phone previews
+- Drag-and-drop canvas with named pages, five progress styles and a live interactive preview at desktop, tablet and phone sizes
 - 25+ field types, including name, phone with country codes, address, date and time, rating, slider, upload, signature, repeater, groups, calculations, products and post fields
 - Multi-rule conditional logic (show or hide, match all or any, across pages), validation, bulk editing, undo and redo, and autosave
 - 40 individually designed templates in 12 categories: contact, quotes, bookings, hiring, onboarding, events, surveys, orders and donations, membership, applications, calculators and file collection
@@ -88,7 +88,7 @@ The builder's **Embed** button also gives you a PHP snippet for theme templates.
 | [Pro bundle](https://licenses.webninjallc.com/products/formorbit-pro-bundle/buy) | 10 | $99.99 / year |
 | [Lifetime](https://licenses.webninjallc.com/products/formorbit-lifetime/buy) | 3 | $249.99 once |
 
-Pro connects forms to Stripe, PayPal and Square checkout; Mailchimp, AWeber, Brevo, ActiveCampaign, Kit, GetResponse and HighLevel; Google, Outlook and Apple calendars, Calendly, Cal.com and Acuity; Twilio, Vonage, MessageBird and Telnyx SMS; and Zapier and signed webhooks.
+Pro adds 75 templates and connects forms to Stripe, PayPal and Square checkout; HighLevel, HubSpot, Salesforce, Zoho CRM and Pipedrive; Mailchimp, AWeber, Brevo, ActiveCampaign, Kit and GetResponse; Google Sheets, Airtable, Notion, Google Drive and Dropbox; Slack, Teams, Discord and Telegram; Trello, Asana, ClickUp and monday.com; Google, Outlook and Apple calendars, Calendly, Cal.com and Acuity; Twilio, Vonage, MessageBird and Telnyx SMS; and signed webhooks for n8n, Make, Zapier and Pabbly.
 
 ## Development
 

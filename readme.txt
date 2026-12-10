@@ -4,7 +4,7 @@ Tags: form, form builder, drag and drop, multi-step form, contact form
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 7.0.0
+Stable tag: 7.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,7 +18,7 @@ FormOrbit is a visual WordPress form builder for contact forms, registrations, s
 
 Create responsive contact forms, lead-generation forms, quote requests, event registrations, customer surveys, scored quizzes, polls, job applications, booking requests, newsletter forms, and multi-step onboarding forms without writing code. FormOrbit keeps form management and submission data inside WordPress while giving administrators a focused visual builder.
 
-Free and Pro now share the complete field and design toolkit. Pro adds licensed connections to payment gateways, email marketing and CRM platforms, calendars, SMS providers, Zapier and webhooks.
+Free and Pro share the complete field and design toolkit and the 40 core templates. Pro adds 75 more templates and licensed connections to payment gateways, CRMs, email marketing, spreadsheets, file storage, team chat, project tools, calendars, SMS providers and automation platforms.
 
 = Build forms without code =
 
@@ -27,7 +27,7 @@ Free and Pro now share the complete field and design toolkit. Pro adds licensed 
 * Text, name, email, long text, dropdown, radio, checkbox, number, date, time, phone, website, consent, upload, rating, slider, hidden, HTML, heading, page-break, and CAPTCHA fields
 * Safe field-type conversion while preserving compatible labels, choices, styling, and validation
 * Conditional field visibility, required fields, validation, and AJAX submission
-* More than 30 ready-to-customize templates for common business workflows
+* 40 ready-to-customize templates for common business workflows
 * All style presets, font family and font sizes, heading size, line height, colors, field spacing, button design, form padding and corner radius
 * Calculations, groups, repeaters, signatures, agreements, commerce and WordPress post fields
 * Scoped custom CSS, saved themes, responsive field widths and configurable icons
@@ -47,17 +47,18 @@ Free and Pro now share the complete field and design toolkit. Pro adds licensed 
 * Import tools for WPForms, Gravity Forms, Fluent Forms, Contact Form 7, Formidable Forms, and Forminator
 * JSON, CSV and XML form export, plus importing from public HTML form URLs
 * One-click form and field duplication and easy shortcode or PHP-template copying
-* Save & Continue, personalized visitor emails, scheduled email follow-ups and PDF attachments
+* Save & Continue, personalized visitor emails and scheduled email follow-ups
 * Admin-only Edit this form links on public forms
 
 = Upgrade to FormOrbit Pro =
 
 [FormOrbit Pro](https://www.webninjallc.com/plugins/formorbit/) extends the same builder with:
 
+* 75 Pro templates with their own designs, progress styles, calculations and multi-step flows
 * Stripe, PayPal, and Square hosted checkout plus bank-transfer workflows
-* Mailchimp, AWeber, Brevo, ActiveCampaign, Kit, GetResponse, GoHighLevel, calendars, Zapier, and webhooks
-* Twilio, Vonage, MessageBird, and Telnyx SMS notifications
-* Scheduled SMS follow-ups through configured providers
+* An integrations directory: GoHighLevel, HubSpot, Salesforce (Web-to-Lead), Zoho CRM, Pipedrive, Mailchimp, AWeber, Brevo, ActiveCampaign, Kit, GetResponse, Google Sheets, Airtable, Notion, Google Drive, Dropbox, Slack, Microsoft Teams, Discord, Telegram, Trello, Asana, ClickUp, monday.com, calendars, and signed webhooks for n8n, Make, Zapier and Pabbly Connect
+* Per-form automations with field mapping, conditions, payment triggers, retries and an activity log
+* Twilio, Vonage, MessageBird, and Telnyx SMS notifications and scheduled SMS follow-ups, PDF attachments
 
 Plans:
 
@@ -121,6 +122,18 @@ No. FormOrbit Pro includes the shared builder and can run by itself. If both edi
 8. Import and export tools, including importing from a public form URL.
 
 == Changelog ==
+
+= 7.1.0 =
+* Builder: "Add field" inside a page opens a searchable field picker and inserts into that page. Adding or switching pages scrolls only the canvas, so the builder no longer gets stuck. The Style tab always stays visible. Panel spacing, button spacing and field library names were tidied.
+* Builder: the restore prompt only appears when an autosave really differs from the saved form.
+* Preview: a real, interactive preview that uses the published renderer with your unsaved changes, in desktop, tablet and mobile sizes. Nothing submitted in the preview is saved, emailed, charged or sent to integrations.
+* Fields: a Hide label option on every field, one type scale across all inputs, a redesigned rating field (3 to 10 points, stars, hearts, dots or numbers, sizes, colour and end labels), a slider with a filled track, live value, prefix and suffix, a compact phone country code that also accepts full international numbers, name fields that respect their width, and long text as a real resizable text area.
+* Fields: text and number fields accept a default value, and number fields accept decimals.
+* Multi-step forms: choose steps, bar, dots, a step counter or no progress indicator. Radios and checkboxes follow the form colours on light and dark designs.
+* Follow-ups: email follow-ups are separate from SMS. SMS options only appear when FormOrbit Pro and an SMS provider are set up; saved SMS settings are kept while they are unavailable.
+* Import and export: export one, several or all forms with dated, title-based file names. Several forms download as one file that imports in one step; older single-form files still import. Exports never include API keys, tokens, webhook URLs or license data.
+* Import Public Form is now its own page that validates the address, explains why a page cannot be read, and lets you review the detected fields before a draft is created.
+* Templates: the gallery separates Free and Pro templates. All 40 core templates remain free.
 
 = 7.0.0 =
 * New interface across every FormOrbit screen: a shared app bar, consistent page layouts, cleaner tables, and toasts in place of browser alerts. Built to sit comfortably inside WordPress admin.
@@ -424,6 +437,9 @@ No. FormOrbit Pro includes the shared builder and can run by itself. If both edi
 * Prevented imports without a usable form structure from creating empty forms.
 
 == Upgrade Notice ==
+
+= 7.1.0 =
+Fixes the builder issues reported in 7.0.0, adds a real preview, new field options and multi-form import and export. Existing forms, entries and settings are unchanged.
 
 = 7.0.0 =
 A redesigned FormOrbit with a new builder, 40 templates and better entries and analytics. Existing forms and entries are unchanged. Entries CSV exports now use one row per entry; the previous layout remains available as Legacy CSV.
