@@ -496,3 +496,63 @@
         width:100%
     }
 }
+
+/* ---------- FormOrbit 7 refinements (scoped to .webform-public so themes and page builders are not affected) ---------- */
+.webform-public, .webform-public *, .webform-public *::before, .webform-public *::after { box-sizing: border-box; }
+.webform-public .webform-stage > h2 { margin: 0 0 22px; padding: 0; border: 0; font-family: var(--wf-font); font-size: 1.375em; font-weight: 650; line-height: 1.25; letter-spacing: -.01em; text-transform: none; color: var(--wf-text); }
+.webform-public .webform-stage > h2:focus { outline: none; }
+.webform-public .webform-stage.is-active { animation: webform-stage-in .28s cubic-bezier(.2, .7, .2, 1); }
+@keyframes webform-stage-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.webform-public .webform-steps { counter-reset: webform-step; gap: 12px; }
+.webform-public .webform-steps li { flex: 1; min-width: 0; margin: 0; color: color-mix(in srgb, var(--wf-text) 55%, transparent); font-size: .8125em; font-weight: 500; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.webform-public .webform-steps li::before { counter-increment: webform-step; content: counter(webform-step); display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; margin-right: .5em; border-radius: 50%; background: color-mix(in srgb, var(--wf-text) 8%, transparent); font-size: .85em; font-weight: 600; vertical-align: middle; }
+.webform-public .webform-steps li.is-active { color: var(--wf-text); font-weight: 600; }
+.webform-public .webform-steps li.is-active::before { background: var(--wf-accent); color: var(--wf-button-text, #fff); }
+.webform-public .webform-steps li.is-complete { color: var(--wf-text); }
+.webform-public .webform-steps li.is-complete::before { content: "✓"; background: color-mix(in srgb, var(--wf-accent) 14%, transparent); color: var(--wf-accent); }
+.webform-public .webform-progress { background: color-mix(in srgb, var(--wf-text) 9%, transparent); height: 4px; }
+.webform-public .webform-progress-bar { transition: width .35s cubic-bezier(.2, .7, .2, 1); }
+.webform-public.is-complete .webform-progress, .webform-public.is-complete .webform-steps { display: none; }
+
+/* Help text, consent, choices */
+.webform-public .webform-help { margin: 6px 0 0; padding: 0; font-size: .8125em; line-height: 1.45; color: color-mix(in srgb, var(--wf-text) 62%, transparent); }
+.webform-public .webform-field-consent > label { display: flex; align-items: flex-start; gap: 10px; font-size: .9375em; line-height: 1.5; }
+.webform-public .webform-field-consent > label > span { color: inherit; }
+.webform-public .webform-field-consent > label > span > span { color: var(--wf-error); }
+.webform-public .webform-field-consent input[type=checkbox] { margin: .2em 0 0; flex: none; }
+.webform-public input[type=checkbox], .webform-public input[type=radio], .webform-public input[type=range] { accent-color: var(--wf-accent); }
+.webform-public .webform-choices label { display: flex; align-items: center; gap: .6em; margin: 0; line-height: 1.4; }
+.webform-public .webform-choices input[type=checkbox], .webform-public .webform-choices input[type=radio] { flex: none; width: 1.05em; height: 1.05em; margin: 0; }
+
+/* Product cards (base card styles live in advanced/public.css) */
+.webform-public .webform-product-options strong { flex: 1; font-weight: 600; text-align: left; }
+.webform-public .webform-product-options em { font-variant-numeric: tabular-nums; }
+.webform-public .webform-product-options input:focus-visible + span { box-shadow: 0 0 0 3px color-mix(in srgb, var(--wf-accent) 28%, transparent); }
+
+/* Validation states */
+.webform-public .webform-field.is-invalid input:not([type=checkbox]):not([type=radio]), .webform-public .webform-field.is-invalid select, .webform-public .webform-field.is-invalid textarea { border-color: var(--wf-error); }
+.webform-public .webform-field.is-invalid input:focus, .webform-public .webform-field.is-invalid select:focus, .webform-public .webform-field.is-invalid textarea:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--wf-error) 16%, transparent); }
+.webform-public .webform-error:empty { display: none; }
+.webform-public .webform-error:not(:empty) { margin-top: 6px; }
+
+/* Buttons, loading and confirmation */
+.webform-public .webform-submit, .webform-public .webform-next { position: relative; transition: filter .15s, transform .05s; }
+.webform-public .webform-submit:hover:not(:disabled), .webform-public .webform-next:hover { filter: brightness(1.07); }
+.webform-public .webform-submit:active:not(:disabled), .webform-public .webform-next:active { transform: translateY(1px); }
+.webform-public .webform-submit:focus-visible, .webform-public .webform-next:focus-visible, .webform-public .webform-prev:focus-visible { outline: 2px solid var(--wf-accent); outline-offset: 2px; }
+.webform-public .webform-submit.is-loading { color: transparent !important; pointer-events: none; }
+.webform-public .webform-submit.is-loading::after { content: ""; position: absolute; inset: 0; margin: auto; width: 1.1em; height: 1.1em; border: 2px solid var(--wf-button-text, #fff); border-right-color: transparent; border-radius: 50%; animation: webform-spin .7s linear infinite; }
+@keyframes webform-spin { to { transform: rotate(360deg); } }
+.webform-public .webform-message.is-success { padding: 22px 24px; border-radius: var(--wf-field-radius); background: color-mix(in srgb, var(--wf-accent) 8%, transparent); border: 1px solid color-mix(in srgb, var(--wf-accent) 22%, transparent); animation: webform-stage-in .3s ease; }
+.webform-public .webform-message.is-success:focus { outline: none; }
+.webform-public .webform-message.is-error { padding: 12px 14px; border-radius: var(--wf-field-radius); background: color-mix(in srgb, var(--wf-error) 8%, transparent); color: var(--wf-error); }
+
+@media (max-width: 600px) {
+    .webform-public .webform-steps li:not(.is-active) { flex: 0 0 auto; }
+    .webform-public .webform-steps li:not(.is-active) { font-size: 0; }
+    .webform-public .webform-steps li:not(.is-active)::before { font-size: 11px; margin-right: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .webform-public .webform-stage.is-active, .webform-public .webform-message.is-success { animation: none; }
+    .webform-public .webform-progress-bar { transition: none; }
+}

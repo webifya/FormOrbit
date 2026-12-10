@@ -187,7 +187,7 @@ class Webform_Public {
                 'canvas' => array('id' => true, 'class' => true, 'width' => true, 'height' => true, 'data-*' => true),
                 'button' => array('type' => true, 'class' => true),
                 'span' => array('class' => true, 'id' => true),
-                'strong' => array('class' => true),
+                'strong' => array('class' => true, 'data-*' => true),
                 'em' => array('class' => true),
                 'small' => array(),
             ), $field);

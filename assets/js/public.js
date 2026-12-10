@@ -76,6 +76,7 @@
                 });
             }
 
+            let initialized = false;
             function show(index) {
                 current = index;
                 stages.forEach((stage, i) => {
@@ -92,23 +93,40 @@
                 if (bar) bar.style.width = ((index + 1) / stages.length * 100) + '%';
                 const progress = root.querySelector('.webform-progress');
                 if (progress) progress.setAttribute('aria-valuenow', index + 1);
-                root.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                if (initialized) {
+                    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    root.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+                    const heading = stages[index].querySelector('h2');
+                    if (heading) { heading.setAttribute('tabindex', '-1'); heading.focus({ preventScroll: true }); }
+                }
+                initialized = true;
+            }
+
+            function setError(field, text) {
+                if (!field) return;
+                const error = field.querySelector('.webform-error');
+                if (error) error.textContent = text;
+                field.classList.toggle('is-invalid', !!text);
+                field.querySelectorAll('input:not([type=hidden]), select, textarea').forEach(function (control) {
+                    if (text) control.setAttribute('aria-invalid', 'true'); else control.removeAttribute('aria-invalid');
+                });
             }
 
             function validate(stage) {
                 let valid = true;
+                stage.querySelectorAll('.webform-field.is-invalid').forEach(field => setError(field, ''));
                 stage.querySelectorAll('.webform-error').forEach(el => el.textContent = '');
                 stage.querySelectorAll('.webform-field-checkbox').forEach(function (field) {
                     const boxes = Array.from(field.querySelectorAll('input[type="checkbox"]'));
                     if (field.querySelector('[data-required="true"]') && !boxes.some(box => box.checked)) {
                         valid = false;
-                        field.querySelector('.webform-error').textContent = 'Select at least one option.';
+                        setError(field, 'Select at least one option.');
                     }
                 });
                 stage.querySelectorAll(':invalid').forEach(function (input) {
                     valid = false;
                     const field = input.closest('.webform-field');
-                    if (field) field.querySelector('.webform-error').textContent = input.validationMessage;
+                    if (field) setError(field, input.validationMessage);
                 });
                 if (!valid) stage.querySelector(':invalid').focus();
                 return valid;
@@ -119,6 +137,10 @@
                 if (event.target.closest('.webform-prev')) show(current - 1);
             });
             form.addEventListener('input', applyConditions);
+            form.addEventListener('change', function (event) {
+                const field = event.target.closest && event.target.closest('.webform-field.is-invalid');
+                if (field && (!event.target.checkValidity || event.target.checkValidity())) setError(field, '');
+            });
             form.addEventListener('change', applyConditions);
             form.addEventListener('input', function (event) {
                 if (event.target.type === 'range') {
@@ -144,6 +166,8 @@
                 const button = form.querySelector('.webform-submit');
                 const message = form.querySelector('.webform-message');
                 button.disabled = true;
+                button.classList.add('is-loading');
+                button.setAttribute('aria-busy', 'true');
                 message.className = 'webform-message';
                 message.textContent = 'Submitting…';
                 const submission = new FormData(form);
@@ -167,7 +191,7 @@
                             if (response.data && response.data.errors) {
                                 Object.keys(response.data.errors).forEach(function (id) {
                                     const input = Array.from(form.elements).find(element => element.name === `fields[${id}]` || element.name === `fields[${id}][]`);
-                                    if (input) input.closest('.webform-field').querySelector('.webform-error').textContent = response.data.errors[id];
+                                    if (input) setError(input.closest('.webform-field'), response.data.errors[id]);
                                 });
                             }
                             throw new Error(response.data && response.data.message ? response.data.message : 'Submission failed.');
@@ -178,7 +202,10 @@
                             return;
                         }
                         stages.forEach(stage => stage.hidden = true);
+                        root.classList.add('is-complete');
                         message.classList.add('is-success');
+                        message.setAttribute('tabindex', '-1');
+                        setTimeout(function () { message.focus({ preventScroll: true }); message.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 30);
                         if (response.data.message_html) message.innerHTML = response.data.message_html;
                         else message.textContent = response.data.message;
                         if (response.data.quiz) {
@@ -207,7 +234,7 @@
                         message.classList.add('is-error');
                         message.textContent = error.message;
                     })
-                    .finally(function () { button.disabled = false; });
+                    .finally(function () { button.disabled = false; button.classList.remove('is-loading'); button.removeAttribute('aria-busy'); });
             });
             applyConditions();
             show(0);
