@@ -17,7 +17,7 @@ class FormOrbit_Form_Tools {
         add_action('wp_ajax_webform_pro_delete_theme', array($this, 'delete_theme'), 10, 1);
         add_action('webform_confirmation_message_editor', array($this, 'rich_confirmation_editor'), 10, 1);
         add_action('webform_builder_confirmation_controls', array($this, 'confirmation_controls'), 10, 2);
-        add_filter('webform_sanitize_form_settings', array($this, 'sanitize_form_settings'), 15, 2);
+        add_filter('webform_sanitize_form_settings', array($this, 'sanitize_form_settings'), 15, 3);
         add_action('webform_after_submission', array($this, 'user_notification'), 15, 4);
         add_action('webform_after_submission', array($this, 'submission_messages'), 20, 4);
         add_action('formorbit_pro_followup', array($this, 'send_followup'), 10, 2);
@@ -220,20 +220,48 @@ class FormOrbit_Form_Tools {
         $email_enabled = !empty($settings['user_notification_enabled']);
         $progress_enabled = !empty($settings['save_progress_enabled']);
         ?>
-        <div class="webform-confirmation-section webform-notification-workflows">
-            <hr><h3><?php esc_html_e('Follow-up messages', 'formorbit'); ?></h3>
-            <?php if (apply_filters('formorbit_integrations_enabled', false)) : ?>
-            <label class="webform-check"><input type="checkbox" id="webform-admin-sms-enabled" <?php checked(!empty($settings['admin_sms_enabled'])); ?>> <?php esc_html_e('Send an immediate SMS notification to the configured admin number', 'formorbit'); ?></label>
-            <label class="webform-check"><input type="checkbox" id="webform-user-sms-enabled" <?php checked(!empty($settings['user_sms_enabled'])); ?>> <?php esc_html_e('Send an immediate SMS confirmation to the visitor', 'formorbit'); ?></label>
-            <label id="webform-user-sms-options"><?php esc_html_e('Visitor phone field', 'formorbit'); ?><select id="webform-user-sms-phone-field"><option value=""><?php esc_html_e('First phone field automatically', 'formorbit'); ?></option><?php foreach ($phone_fields as $field_id => $label) : ?><option value="<?php echo esc_attr($field_id); ?>" <?php selected($settings['user_sms_phone_field'] ?? '', $field_id); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select></label>
-            <label id="webform-immediate-sms-options"><?php esc_html_e('Immediate SMS message', 'formorbit'); ?><textarea id="webform-sms-message" rows="3"><?php echo esc_textarea($settings['sms_message'] ?? __('New {form_name} submission #{entry_id}.', 'formorbit')); ?></textarea></label>
-            <?php endif; ?>
-            <label class="webform-check"><input type="checkbox" id="webform-followup-enabled" <?php checked(!empty($settings['followup_enabled'])); ?>> <?php esc_html_e('Schedule a follow-up after submission', 'formorbit'); ?></label>
-            <div id="webform-followup-options" class="webform-dependent-options <?php echo empty($settings['followup_enabled']) ? 'is-disabled' : ''; ?>"><div class="webform-followup-grid"><label><?php esc_html_e('Send after', 'formorbit'); ?><span><input type="number" id="webform-followup-delay" min="1" max="720" value="<?php echo esc_attr(absint($settings['followup_delay'] ?? 24)); ?>"> <?php esc_html_e('hours', 'formorbit'); ?></span></label><label><?php esc_html_e('Channel', 'formorbit'); ?><select id="webform-followup-channel"><option value="email" <?php selected($settings['followup_channel'] ?? '', 'email'); ?>><?php esc_html_e('Email', 'formorbit'); ?></option><?php if (apply_filters('formorbit_integrations_enabled', false)) : ?><option value="sms" <?php selected($settings['followup_channel'] ?? '', 'sms'); ?>>SMS</option><option value="both" <?php selected($settings['followup_channel'] ?? '', 'both'); ?>><?php esc_html_e('Email and SMS', 'formorbit'); ?></option><?php endif; ?></select></label></div>
-            <label><?php esc_html_e('Follow-up subject', 'formorbit'); ?><input type="text" id="webform-followup-subject" value="<?php echo esc_attr($settings['followup_subject'] ?? __('Following up on your {form_name} submission', 'formorbit')); ?>"></label>
-            <label><?php esc_html_e('Follow-up message', 'formorbit'); ?><textarea id="webform-followup-message" rows="5"><?php echo esc_textarea($settings['followup_message'] ?? __('Thank you for contacting us. We are following up regarding submission #{entry_id}.', 'formorbit')); ?></textarea></label>
+        <?php
+        $pro_installed = defined('WEBFORM_PRO_FILE');
+        $pro_active = (bool) apply_filters('formorbit_integrations_enabled', false);
+        $sms_ready = $pro_active && (bool) apply_filters('formorbit_sms_ready', false);
+        $followup_enabled = !empty($settings['followup_enabled']);
+        $channel = $settings['followup_channel'] ?? 'email';
+        ?>
+        <div class="webform-confirmation-section webform-followup-section">
+            <hr><h3><?php esc_html_e('Email follow-up', 'formorbit'); ?></h3>
+            <label class="webform-check"><input type="checkbox" id="webform-followup-enabled" <?php checked($followup_enabled); ?>> <?php esc_html_e('Email the visitor again after a delay', 'formorbit'); ?></label>
+            <div id="webform-followup-options" class="webform-dependent-options <?php echo $followup_enabled ? '' : 'is-disabled'; ?>">
+                <label class="fo-inline-unit"><?php esc_html_e('Send after', 'formorbit'); ?><span class="fo-unit-input"><input type="number" id="webform-followup-delay" min="1" max="720" value="<?php echo esc_attr(absint($settings['followup_delay'] ?? 24)); ?>"><em><?php esc_html_e('hours', 'formorbit'); ?></em></span></label>
+                <?php if ($sms_ready) : ?>
+                <label><?php esc_html_e('Send by', 'formorbit'); ?><select id="webform-followup-channel"><option value="email" <?php selected($channel, 'email'); ?>><?php esc_html_e('Email', 'formorbit'); ?></option><option value="sms" <?php selected($channel, 'sms'); ?>><?php esc_html_e('SMS', 'formorbit'); ?></option><option value="both" <?php selected($channel, 'both'); ?>><?php esc_html_e('Email and SMS', 'formorbit'); ?></option></select></label>
+                <?php endif; ?>
+                <label><?php esc_html_e('Subject', 'formorbit'); ?><input type="text" id="webform-followup-subject" value="<?php echo esc_attr($settings['followup_subject'] ?? __('Following up on your {form_name} submission', 'formorbit')); ?>"></label>
+                <label><?php esc_html_e('Message', 'formorbit'); ?><textarea id="webform-followup-message" rows="5"><?php echo esc_textarea($settings['followup_message'] ?? __('Thank you for contacting us. We are following up regarding submission #{entry_id}.', 'formorbit')); ?></textarea></label>
+                <p class="description"><?php esc_html_e('Sent to the email field chosen under Visitor email. Uses WordPress cron, so it runs on the next site visit after the delay.', 'formorbit'); ?></p>
             </div>
-
+        </div>
+        <div class="webform-confirmation-section webform-notification-workflows">
+            <hr><h3><?php esc_html_e('SMS notifications', 'formorbit'); ?></h3>
+            <?php if (!$pro_active) : ?>
+                <div class="fo-feature-gate">
+                    <strong><?php esc_html_e('Text messages need FormOrbit Pro', 'formorbit'); ?></strong>
+                    <p><?php echo $pro_installed ? esc_html__('Activate your Pro license to send SMS alerts to your team and confirmations to visitors through Twilio, Vonage, MessageBird or Telnyx.', 'formorbit') : esc_html__('Pro sends SMS alerts to your team and confirmations or follow-ups to visitors through Twilio, Vonage, MessageBird or Telnyx. Email confirmations and follow-ups stay free.', 'formorbit'); ?></p>
+                    <a class="button" href="<?php echo esc_url(admin_url($pro_installed ? 'admin.php?page=formorbit-pro-license' : 'admin.php?page=formorbit-pro')); ?>"><?php echo $pro_installed ? esc_html__('Activate license', 'formorbit') : esc_html__('See what Pro adds', 'formorbit'); ?></a>
+                    <?php if (!empty($settings['admin_sms_enabled']) || !empty($settings['user_sms_enabled'])) : ?><small><?php esc_html_e('Your saved SMS settings are kept and resume when Pro is active.', 'formorbit'); ?></small><?php endif; ?>
+                </div>
+            <?php elseif (!$sms_ready) : ?>
+                <div class="fo-feature-gate is-setup">
+                    <strong><span class="fo-status-dot"></span><?php esc_html_e('No SMS provider connected', 'formorbit'); ?></strong>
+                    <p><?php esc_html_e('Add your Twilio, Vonage, MessageBird or Telnyx credentials and a sender number under Integrations, then return here to choose who receives texts.', 'formorbit'); ?></p>
+                    <a class="button" href="<?php echo esc_url(admin_url('admin.php?page=formorbit-pro-integrations#sms')); ?>"><?php esc_html_e('Set up SMS', 'formorbit'); ?></a>
+                </div>
+            <?php else : ?>
+                <p class="fo-connected"><span class="fo-status-dot is-on"></span><?php esc_html_e('SMS provider connected', 'formorbit'); ?></p>
+                <label class="webform-check"><input type="checkbox" id="webform-admin-sms-enabled" <?php checked(!empty($settings['admin_sms_enabled'])); ?>> <?php esc_html_e('Text the admin number when a form is submitted', 'formorbit'); ?></label>
+                <label class="webform-check"><input type="checkbox" id="webform-user-sms-enabled" <?php checked(!empty($settings['user_sms_enabled'])); ?>> <?php esc_html_e('Text a confirmation to the visitor', 'formorbit'); ?></label>
+                <label id="webform-user-sms-options"><?php esc_html_e('Visitor phone field', 'formorbit'); ?><select id="webform-user-sms-phone-field"><option value=""><?php esc_html_e('First phone field automatically', 'formorbit'); ?></option><?php foreach ($phone_fields as $field_id => $label) : ?><option value="<?php echo esc_attr($field_id); ?>" <?php selected($settings['user_sms_phone_field'] ?? '', $field_id); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select></label>
+                <label id="webform-immediate-sms-options"><?php esc_html_e('SMS message', 'formorbit'); ?><textarea id="webform-sms-message" rows="3"><?php echo esc_textarea($settings['sms_message'] ?? __('New {form_name} submission #{entry_id}.', 'formorbit')); ?></textarea></label>
+            <?php endif; ?>
         </div>
         <div class="webform-confirmation-section webform-visitor-confirmation-section">
             <hr><h3><?php esc_html_e('Visitor confirmation email', 'formorbit'); ?> </h3>
@@ -264,7 +292,7 @@ class FormOrbit_Form_Tools {
         <?php
     }
 
-    public function sanitize_form_settings($clean, $raw) {
+    public function sanitize_form_settings($clean, $raw, $form_id = 0) {
         $clean['pdf_notifications'] = !empty($raw['pdf_notifications']);
         $clean['open_at'] = sanitize_text_field($raw['open_at'] ?? '');
         $clean['close_at'] = sanitize_text_field($raw['close_at'] ?? '');
@@ -287,6 +315,14 @@ class FormOrbit_Form_Tools {
         $clean['followup_enabled'] = !empty($raw['followup_enabled']);
         $clean['followup_delay'] = min(720, max(1, absint($raw['followup_delay'] ?? 24)));
         $clean['followup_channel'] = in_array($raw['followup_channel'] ?? '', array('email', 'sms', 'both'), true) ? $raw['followup_channel'] : 'email';
+        // SMS controls only exist once Pro and a provider are ready. Until then the
+        // editor does not send them, so keep whatever was saved before.
+        if (!apply_filters('formorbit_integrations_enabled', false) || !apply_filters('formorbit_sms_ready', false)) {
+            $stored = $form_id ? (array) get_post_meta($form_id, '_webform_settings', true) : array();
+            foreach (array('admin_sms_enabled', 'user_sms_enabled', 'user_sms_phone_field', 'sms_message', 'followup_channel') as $key) {
+                if (array_key_exists($key, $stored)) $clean[$key] = $stored[$key];
+            }
+        }
         $clean['followup_subject'] = substr(sanitize_text_field($raw['followup_subject'] ?? ''), 0, 200);
         $clean['followup_message'] = substr(sanitize_textarea_field($raw['followup_message'] ?? ''), 0, 5000);
         return $clean;

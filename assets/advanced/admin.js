@@ -275,7 +275,7 @@
         if (event.target.closest('.formorbit-child-out')) { const field=container.children.splice(index,1)[0]; field.style={width:field.child_width||'100'}; builder.getSchema()[stageIndex].fields.push(field); builder.markDirty(); return; }
         window.jQuery(card).trigger('click');
         const editor=document.querySelector('.webform-pro-child[data-child-index="'+index+'"]');
-        if (editor) { editor.open=true; editor.scrollIntoView({block:'nearest'}); const label=editor.querySelector('[data-pro-child="label"]'); if(label)label.focus(); }
+        if (editor) { editor.open=true; if (window.FormOrbitScrollPaneTo) window.FormOrbitScrollPaneTo(editor, 'nearest', false); const label=editor.querySelector('[data-pro-child="label"]'); if(label)label.focus(); }
     }, true);
 
     document.addEventListener('formorbit:field-settings-rendered', function (event) {
@@ -656,11 +656,8 @@
                 settingsPanel.appendChild(section);
                 source.remove();
             };
-            addSection('Appearance & submit button', document.querySelector('.webform-property-panel[data-panel="style"]'), true);
             addSection('Save & Continue', document.querySelector('.webform-save-continue-section'), false);
             addSection('Admin PDF notification', document.querySelector('.webform-admin-pdf-section'), false);
-            const styleTab = document.querySelector('.webform-property-tabs button[data-panel="style"]');
-            if (styleTab) styleTab.remove();
         }
         const wrapConfirmationSection = function (title, source) {
             if (!source || !source.parentNode) return;
@@ -673,7 +670,8 @@
             details.appendChild(source);
         };
         wrapConfirmationSection('Visitor email', document.querySelector('.webform-visitor-confirmation-section'));
-        wrapConfirmationSection('SMS & follow-ups', document.querySelector('.webform-notification-workflows'));
+        wrapConfirmationSection('Email follow-up', document.querySelector('.webform-followup-section'));
+        wrapConfirmationSection('SMS notifications', document.querySelector('.webform-notification-workflows'));
         document.addEventListener('click', function (event) {
             const summary = event.target.closest('details.webform-editor-settings-section > summary');
             if (summary && summary.parentElement) summary.parentElement.dataset.webformUserToggle = 'true';
@@ -690,7 +688,7 @@
                 delete opened.dataset.webformUserToggle;
                 window.requestAnimationFrame(function () {
                     window.requestAnimationFrame(function () {
-                        opened.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        if (window.FormOrbitScrollPaneTo) window.FormOrbitScrollPaneTo(opened, 'start', true);
                     });
                 });
             }

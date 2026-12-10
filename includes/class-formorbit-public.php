@@ -10,6 +10,8 @@ class Webform_Public {
         // Keep the legacy shortcode as a compatibility alias for existing sites.
         add_shortcode('webform', array($this, 'shortcode'));
         add_action('template_redirect', array($this, 'preview'));
+        add_action('template_redirect', array($this, 'live_preview'), 1);
+        add_filter('show_admin_bar', function ($show) { return empty($_POST['formorbit_live_preview']) ? $show : false; }); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Display only.
         add_action('wp_ajax_webform_submit', array($this, 'submit'));
         add_action('wp_ajax_nopriv_webform_submit', array($this, 'submit'));
         add_action('wp_ajax_formorbit_submit', array($this, 'submit'));
@@ -27,6 +29,40 @@ class Webform_Public {
         foreach ($this->rendered_forms as $id => $title) {
             $bar->add_node(array('id' => 'formorbit-edit-' . $id, 'parent' => 'formorbit-edit', 'title' => $title, 'href' => admin_url('admin.php?page=formorbit-builder&form_id=' . $id)));
         }
+    }
+
+    /**
+     * Builder live preview: renders unsaved schema and settings with the published
+     * renderer in a front-end context. Nothing is stored and nothing is submitted.
+     */
+    public function live_preview() {
+        if (empty($_POST['formorbit_live_preview'])) return;
+        $form_id = absint($_POST['form_id'] ?? 0);
+        $nonce = sanitize_text_field(wp_unslash($_POST['nonce'] ?? ''));
+        if (!current_user_can('manage_options') || !wp_verify_nonce($nonce, 'webform_admin')) {
+            wp_die(esc_html__('You are not allowed to preview this form.', 'formorbit'), '', array('response' => 403));
+        }
+        if ($form_id && get_post_type($form_id) !== 'webform_form') $form_id = 0;
+        $data = apply_filters('formorbit_live_preview_data', null, wp_unslash($_POST['schema'] ?? '[]'), wp_unslash($_POST['settings'] ?? '{}'), $form_id);
+        if (!is_array($data)) wp_die(esc_html__('Invalid form data.', 'formorbit'), '', array('response' => 400));
+        $title = sanitize_text_field(wp_unslash($_POST['name'] ?? ''));
+        $device = sanitize_key(wp_unslash($_POST['device'] ?? 'desktop'));
+        status_header(200);
+        nocache_headers();
+        header('X-Frame-Options: SAMEORIGIN');
+        $markup = $this->render_form($form_id, $data['schema'], $data['settings'], $title, true);
+        ?>
+        <!doctype html><html <?php language_attributes(); ?>><head>
+            <meta charset="<?php bloginfo('charset'); ?>"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+            <title><?php echo esc_html(sprintf(__('Preview: %s', 'formorbit'), $title)); ?></title>
+            <?php wp_head(); ?>
+            <style>html{margin-top:0!important}#wpadminbar{display:none!important}body.formorbit-live-preview{background:#f4f5f7;margin:0;padding:28px 20px 40px}body.formorbit-live-preview.is-mobile{padding:14px 10px 28px}.formorbit-live-preview-frame{margin:0 auto;max-width:960px}</style>
+        </head><body class="formorbit-live-preview is-<?php echo esc_attr($device); ?>">
+            <main class="formorbit-live-preview-frame"><?php echo $markup; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by render_form(). ?></main>
+            <?php wp_footer(); ?>
+        </body></html>
+        <?php
+        exit;
     }
 
     public function preview() {
@@ -77,6 +113,15 @@ class Webform_Public {
         if ($availability_error) {
             return '<div class="webform-public webform-closed" role="status">' . esc_html($availability_error) . '</div>';
         }
+        return $this->render_form($form_id, $schema, (array) $settings, get_the_title($form_id));
+    }
+
+    /**
+     * Renders form markup. Shared by the shortcode and the builder's live preview,
+     * so the preview always matches the published form.
+     */
+    public function render_form($form_id, $schema, $settings, $title = '', $preview = false) {
+        if (!is_array($schema) || !$schema) return '';
         wp_enqueue_style('webform-public', WEBFORM_URL . 'assets/css/public.css', array(), WEBFORM_VERSION);
         wp_enqueue_script('webform-public', WEBFORM_URL . 'assets/js/public.js', array(), WEBFORM_VERSION, true);
         if ($this->google_recaptcha_enabled() && $this->schema_has_type($schema, 'captcha')) {
@@ -87,9 +132,9 @@ class Webform_Public {
         wp_localize_script('webform-public', 'WebformPublic', array('ajaxUrl' => admin_url('admin-ajax.php'), 'analyticsNonce' => wp_create_nonce('formorbit_analytics')));
         ob_start();
         ?>
-        <?php if (current_user_can('manage_options')) : ?><div class="formorbit-admin-edit"><a href="<?php echo esc_url(admin_url('admin.php?page=formorbit-builder&form_id=' . $form_id)); ?>"><?php esc_html_e('Edit this form', 'formorbit'); ?></a></div><?php endif; ?>
+        <?php if (!$preview && current_user_can('manage_options')) : ?><div class="formorbit-admin-edit"><a href="<?php echo esc_url(admin_url('admin.php?page=formorbit-builder&form_id=' . $form_id)); ?>"><?php esc_html_e('Edit this form', 'formorbit'); ?></a></div><?php endif; ?>
         <?php $available_presets = apply_filters('webform_style_presets', array('modern' => 'Modern', 'minimal' => 'Minimal', 'rounded' => 'Rounded')); $preset = array_key_exists($settings['style_preset'] ?? '', $available_presets) ? $settings['style_preset'] : 'modern'; $style_variables = apply_filters('webform_inline_style_variables', array('--wf-accent' => $settings['accent_color'] ?? '#6c4bd4', '--wf-button-text' => $settings['button_text_color'] ?? '#ffffff'), $settings, $form_id); $inline_style = ''; foreach ($style_variables as $property => $property_value) $inline_style .= sanitize_key($property) . ':' . sanitize_text_field($property_value) . ';'; do_action('webform_before_form_markup', $form_id, $settings); ?>
-        <div id="webform-<?php echo esc_attr($form_id); ?>" class="webform-public webform-style-<?php echo esc_attr($preset); ?> webform-layout-<?php echo esc_attr(in_array($settings['form_layout'] ?? '', array('split', 'underline', 'filled', 'card'), true) ? $settings['form_layout'] : 'stacked'); ?>" style="<?php echo esc_attr($inline_style); ?>" data-form-id="<?php echo esc_attr($form_id); ?>">
+        <div id="webform-<?php echo esc_attr($form_id); ?>" class="webform-public webform-style-<?php echo esc_attr($preset); ?> webform-layout-<?php echo esc_attr(in_array($settings['form_layout'] ?? '', array('split', 'underline', 'filled', 'card'), true) ? $settings['form_layout'] : 'stacked'); ?><?php echo $preview ? ' is-preview' : ''; ?>" style="<?php echo esc_attr($inline_style); ?>" data-form-id="<?php echo esc_attr($form_id); ?>"<?php echo $preview ? ' data-preview="1"' : ''; ?>>
             <?php if (count($schema) > 1) : ?><div class="webform-progress" role="progressbar" aria-valuemin="1" aria-valuemax="<?php echo esc_attr(count($schema)); ?>" aria-valuenow="1"><div class="webform-progress-bar"></div></div><ol class="webform-steps"><?php foreach ($schema as $index => $stage) : ?><li class="<?php echo $index === 0 ? 'is-active' : ''; ?>" <?php echo $index === 0 ? 'aria-current="step"' : ''; ?>><?php echo esc_html($stage['title']); ?></li><?php endforeach; ?></ol><?php endif; ?>
             <form novalidate enctype="multipart/form-data">
                 <input type="hidden" name="action" value="formorbit_submit">
@@ -100,7 +145,7 @@ class Webform_Public {
                 <input type="text" name="website" class="webform-honeypot" tabindex="-1" autocomplete="off">
                 <?php foreach ($schema as $stage_index => $stage) : ?>
                     <section class="webform-stage <?php echo $stage_index === 0 ? 'is-active' : ''; ?>" data-stage="<?php echo esc_attr($stage_index); ?>" <?php echo $stage_index === 0 ? '' : 'hidden'; ?>>
-                        <?php if (count($schema) > 1) : ?><h2><?php echo esc_html($stage['title']); ?></h2><?php elseif (($settings['form_layout'] ?? '') === 'card') : ?><h2><?php echo esc_html(get_the_title($form_id)); ?></h2><?php endif; ?>
+                        <?php if (count($schema) > 1) : ?><h2><?php echo esc_html($stage['title']); ?></h2><?php elseif (($settings['form_layout'] ?? '') === 'card') : ?><h2><?php echo esc_html($title); ?></h2><?php endif; ?>
                         <?php foreach ($stage['fields'] as $field) : ?>
                             <?php if (!$this->is_supported_field_type($field['type'] ?? '')) continue; ?>
                             <?php if (!empty($field['row_start'])) : ?><span class="webform-row-break" aria-hidden="true"></span><?php endif; ?>

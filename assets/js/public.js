@@ -17,8 +17,9 @@
             const steps = Array.from(root.querySelectorAll('.webform-steps li'));
             let current = 0;
             const formId = Number(root.dataset.formId || 0);
+            const isPreview = root.dataset.preview === '1';
             function track(eventName, unique) {
-                if (!formId || !window.WebformPublic?.analyticsNonce) return;
+                if (isPreview || !formId || !window.WebformPublic?.analyticsNonce) return;
                 const body = new URLSearchParams({ action: 'formorbit_track_event', nonce: WebformPublic.analyticsNonce, form_id: String(formId), event: eventName, unique: unique ? '1' : '' });
                 if (navigator.sendBeacon) navigator.sendBeacon(WebformPublic.ajaxUrl, body);
                 else fetch(WebformPublic.ajaxUrl, { method: 'POST', body, credentials: 'same-origin', keepalive: true }).catch(function () {});
@@ -77,6 +78,7 @@
             }
 
             let initialized = false;
+            if (isPreview) root.formorbitGoTo = function (index) { show(Math.max(0, Math.min(stages.length - 1, Number(index) || 0))); };
             function show(index) {
                 current = index;
                 stages.forEach((stage, i) => {
@@ -163,6 +165,12 @@
             form.addEventListener('submit', function (event) {
                 event.preventDefault();
                 if (!validate(stages[current])) return;
+                if (isPreview) {
+                    const note = form.querySelector('.webform-message');
+                    note.className = 'webform-message is-success';
+                    note.textContent = 'Preview complete. Validation passed; nothing was saved or sent.';
+                    return;
+                }
                 const button = form.querySelector('.webform-submit');
                 const message = form.querySelector('.webform-message');
                 button.disabled = true;

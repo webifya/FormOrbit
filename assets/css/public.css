@@ -608,3 +608,10 @@
 @media (max-width: 600px) {
     .webform-public.webform-layout-card .webform-stage > h2, .webform-public.webform-layout-card .webform-actions { width: calc(100% + 32px); flex-basis: calc(100% + 32px); }
 }
+
+/* 7.1: consistent spacing between step buttons in every layout and preset. */
+.webform-public .webform-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.webform-public .webform-actions .webform-prev{margin:0}
+.webform-public .webform-actions .webform-prev + .webform-next,.webform-public .webform-actions .webform-prev + .webform-submit{margin-left:0}
+@media (max-width:480px){.webform-public .webform-actions{gap:10px}.webform-public .webform-actions .webform-prev{flex:0 0 auto}}
+.webform-public.is-preview .formorbit-admin-edit{display:none}

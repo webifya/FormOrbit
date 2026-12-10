@@ -513,7 +513,7 @@
     });
 
     $(document).on('click', '.webform-palette-item', function () { addField(String($(this).data('type'))); });
-    $(document).on('click', '.webform-open-field-picker', function () { $('#webform-field-picker').addClass('is-open').attr('aria-hidden', 'false'); });
+    $(document).on('click', '.webform-open-field-picker', function (event) { if ($(window).width() > 1100) { event.preventDefault(); openFieldPicker(activeStage, this); return; } $('#webform-field-picker').addClass('is-open').attr('aria-hidden', 'false'); });
     $(document).on('click', '.webform-field-picker-close,.webform-field-picker-backdrop', function () { $('#webform-field-picker').removeClass('is-open').attr('aria-hidden', 'true'); });
     function activatePropertyPanel(panel) {
         $('.webform-property-tabs button').removeClass('is-active');
@@ -560,9 +560,31 @@
         }
         dirty = true; pushHistory(); render(); focusSelected();
     }
+    // Scroll an element inside its own pane only. scrollIntoView would also scroll the
+    // WordPress window, which is overflow-hidden on this screen and cannot be scrolled back.
+    function scrollPaneTo(element, mode, smooth) {
+        if (!element) return;
+        let pane = element.parentElement;
+        while (pane && pane !== document.body) {
+            const style = getComputedStyle(pane);
+            if (/(auto|scroll)/.test(style.overflowY) && pane.scrollHeight > pane.clientHeight) break;
+            pane = pane.parentElement;
+        }
+        if (!pane || pane === document.body) return;
+        const paneRect = pane.getBoundingClientRect();
+        const rect = element.getBoundingClientRect();
+        let top = pane.scrollTop;
+        if (mode === 'start') top += rect.top - paneRect.top - 16;
+        else if (rect.top < paneRect.top) top += rect.top - paneRect.top - 12;
+        else if (rect.bottom > paneRect.bottom) top += rect.bottom - paneRect.bottom + 12;
+        else return;
+        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        pane.scrollTo({ top: Math.max(0, top), behavior: smooth && !reduce ? 'smooth' : 'auto' });
+    }
+    window.FormOrbitScrollPaneTo = scrollPaneTo;
     function focusSelected() {
         const card = document.querySelector('.webform-field-card.is-selected');
-        if (card) { card.focus({ preventScroll: true }); card.scrollIntoView({ block: 'nearest' }); }
+        if (card) { card.focus({ preventScroll: true }); scrollPaneTo(card, 'nearest', false); }
     }
     function cloneField(field) {
         const duplicate = JSON.parse(JSON.stringify(field));
@@ -632,12 +654,9 @@
     function scrollToPage() {
         const section = document.querySelector('.formorbit-builder-stage[data-stage="' + activeStage + '"]');
         if (!section) return;
-        const toolbar = document.querySelector('.webform-stage-tabs');
-        const adminbar = document.getElementById('wpadminbar');
-        section.style.scrollMarginTop = ((toolbar ? toolbar.getBoundingClientRect().height : 0) + (adminbar ? adminbar.getBoundingClientRect().height : 0) + 24) + 'px';
         section.setAttribute('tabindex', '-1');
         section.focus({ preventScroll: true });
-        section.scrollIntoView({ behavior: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+        scrollPaneTo(section, 'start', true);
     }
     $(document).on('click', '.webform-stage-tab', function () { activeStage = Number($(this).data('stage')); selectedId = null; render(); scrollToPage(); });
     $(document).on('click', '.webform-edit-stage', function (event) { event.stopPropagation(); const index = Number($(this).closest('.webform-stage-tab').data('stage')); const title = window.prompt('Page name', schema[index].title); if (title) { schema[index].title = title.trim(); dirty = true; pushHistory(); render(); } });
@@ -706,9 +725,74 @@
         notify(`${moving.length} fields moved to page ${target + 1}.`);
     });
     $('#webform-undo').on('click', function () { applyHistory(historyIndex - 1); });
-    $(document).on('click', '.formorbit-stage-add', function () {
+    // Searchable field picker for "+ Add field" on a page and the toolbar button.
+    function closeFieldPicker(returnFocus) {
+        const picker = document.querySelector('.fo-picker');
+        if (!picker) return;
+        const opener = picker._opener;
+        picker.remove();
+        document.removeEventListener('mousedown', picker._outside, true);
+        if (returnFocus && opener && document.contains(opener)) opener.focus();
+    }
+    function openFieldPicker(stageIndex, opener) {
+        closeFieldPicker(false);
+        const groups = [];
+        document.querySelectorAll('.webform-palette-section .webform-palette-item[data-type]').forEach(function (item) {
+            const section = item.closest('.webform-palette-section');
+            const heading = item.closest('.webform-palette-grid') && item.closest('.webform-palette-grid').previousElementSibling;
+            const title = heading && heading.tagName === 'H4' ? heading.textContent : (section && section.querySelector('h3') ? section.querySelector('h3').textContent : 'Fields');
+            let group = groups.find(g => g.title === title);
+            if (!group) { group = { title: title, items: [] }; groups.push(group); }
+            if (!group.items.some(i => i.type === item.dataset.type)) group.items.push({ type: item.dataset.type, html: item.innerHTML, label: item.textContent.trim() });
+        });
+        const picker = document.createElement('div');
+        picker.className = 'fo-picker';
+        picker.setAttribute('role', 'dialog');
+        picker.setAttribute('aria-label', 'Add a field');
+        picker.innerHTML = '<div class="fo-picker-search"><input type="search" placeholder="Search fields" aria-label="Search fields" autocomplete="off"></div><div class="fo-picker-list" role="listbox">' + groups.map(g => '<div class="fo-picker-group"><h4>' + escapeHtml(g.title) + '</h4><div class="fo-picker-grid">' + g.items.map(i => '<button type="button" role="option" data-type="' + escapeHtml(i.type) + '" data-label="' + escapeHtml(i.label.toLowerCase()) + '">' + i.html + '</button>').join('') + '</div></div>').join('') + '<p class="fo-picker-empty" hidden>No matching fields.</p></div>';
+        document.body.appendChild(picker);
+        const rect = opener.getBoundingClientRect();
+        const width = Math.min(420, window.innerWidth - 24);
+        const left = Math.max(12, Math.min(window.innerWidth - width - 12, rect.left + rect.width / 2 - width / 2));
+        const spaceBelow = window.innerHeight - rect.bottom - 12;
+        picker.style.width = width + 'px';
+        picker.style.left = left + 'px';
+        if (spaceBelow >= 320 || spaceBelow >= rect.top) { picker.style.top = (rect.bottom + 6) + 'px'; picker.style.maxHeight = Math.max(220, spaceBelow - 6) + 'px'; }
+        else { picker.style.bottom = (window.innerHeight - rect.top + 6) + 'px'; picker.style.maxHeight = Math.max(220, rect.top - 18) + 'px'; }
+        picker._opener = opener;
+        picker._outside = function (event) { if (!picker.contains(event.target) && event.target !== opener) closeFieldPicker(false); };
+        document.addEventListener('mousedown', picker._outside, true);
+        const input = picker.querySelector('input');
+        input.addEventListener('input', function () {
+            const query = input.value.trim().toLowerCase();
+            let shown = 0;
+            picker.querySelectorAll('.fo-picker-group').forEach(function (group) {
+                let groupShown = 0;
+                group.querySelectorAll('button[data-type]').forEach(function (button) { const match = !query || button.dataset.label.includes(query) || button.dataset.type.includes(query); button.hidden = !match; if (match) groupShown++; });
+                group.hidden = !groupShown; shown += groupShown;
+            });
+            picker.querySelector('.fo-picker-empty').hidden = shown > 0;
+        });
+        picker.addEventListener('keydown', function (event) {
+            const buttons = Array.from(picker.querySelectorAll('button[data-type]:not([hidden])'));
+            const index = buttons.indexOf(document.activeElement);
+            if (event.key === 'Escape') { event.preventDefault(); closeFieldPicker(true); }
+            else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') { event.preventDefault(); (buttons[index + 1] || buttons[0] || input).focus(); }
+            else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') { event.preventDefault(); if (index <= 0) input.focus(); else buttons[index - 1].focus(); }
+            else if (event.key === 'Enter' && document.activeElement === input && buttons[0]) { event.preventDefault(); buttons[0].click(); }
+        });
+        picker.addEventListener('click', function (event) {
+            const button = event.target.closest('button[data-type]');
+            if (!button) return;
+            closeFieldPicker(false);
+            addField(button.dataset.type, stageIndex);
+        });
+        input.focus();
+    }
+    $(document).on('click', '.formorbit-stage-add', function (event) {
+        event.preventDefault();
         activeStage = Number($(this).data('stage'));
-        $('.webform-open-field-picker').first().trigger('click');
+        openFieldPicker(activeStage, this);
     });
     $('#webform-redo').on('click', function () { applyHistory(historyIndex + 1); });
 
@@ -773,28 +857,33 @@
         return `${field.row_start ? '<span class="webform-row-break"></span>' : ''}<div class="webform-live-preview-field webform-field-${escapeHtml(field.type)}" style="--live-field-width:${width};${fieldPreviewStyle(field)}">${label}${preview(field)}</div>`;
     }
 
+    let livePreviewTimer = null;
+    let livePreviewDevice = 'desktop';
     function renderLivePreview() {
         if (!schema.length) return;
-        livePreviewStage = Math.max(0, Math.min(livePreviewStage, schema.length - 1));
-        const stage = schema[livePreviewStage];
-        const preset = $('#webform-style-preset').val() || 'modern';
-        const palette = (WebformAdmin.stylePalettes || {})[preset] || {};
-        const color = (id, key, fallback) => $(id).val() || palette[key] || fallback;
-        const accent = color('#webform-accent-color','accent_color','#6c4bd4');
-        const background = color('#webform-form-background','form_background','#ffffff');
-        const text = color('#webform-text-color','text_color','#1d2327');
-        const fieldBackground = color('#webform-field-background','field_background','#ffffff');
-        const border = color('#webform-border-color','border_color','#dfe1e6');
-        const submitText = $('#webform-submit-label').val() || 'Submit';
-        const hideStages = $('#formorbit-hide-stage-name').is(':checked');
-        const steps = schema.length > 1 && !hideStages ? `<ol class="webform-live-preview-steps">${schema.map((item, index) => `<li class="${index === livePreviewStage ? 'is-active' : index < livePreviewStage ? 'is-complete' : ''}">${escapeHtml(item.title)}</li>`).join('')}</ol>` : '';
-        const actions = `<div class="webform-live-preview-actions">${livePreviewStage > 0 ? '<button type="button" data-live-preview-stage="prev">Back</button>' : ''}${livePreviewStage < schema.length - 1 ? '<button type="button" data-live-preview-stage="next">Continue</button>' : `<button type="button" class="is-submit">${escapeHtml(submitText)}</button>`}</div>`;
-        $('#webform-live-preview-title').text($('#webform-name').val() || 'Untitled form');
-        $('#webform-live-preview-form').attr('class', `webform-live-preview-form webform-style-${escapeHtml($('#webform-style-preset').val() || 'modern')} webform-layout-${escapeHtml($('#webform-form-layout').val() || 'stacked')}`).css({ '--live-accent': accent, '--live-background': background, '--live-text': text, '--live-field-background': fieldBackground, '--live-border': border, fontFamily: $('#webform-font-family').val() || 'inherit', fontSize: ($('#webform-base-font-size').val() || 16) + 'px', lineHeight: $('#webform-line-height').val() || 1.5, padding: ($('#webform-form-padding').val() || 0) + 'px', borderRadius: ($('#webform-form-radius').val() || 0) + 'px' }).html(`${steps}${hideStages ? '' : `<h3 style="font-size:${Number($('#formorbit-stage-font-size').val() || 24)}px">${escapeHtml(stage.title)}</h3>`}<div class="webform-live-preview-fields">${(stage.fields || []).map(livePreviewField).join('') || '<p>This page has no fields.</p>'}</div>${actions}`);
-        $('#webform-live-preview-form .webform-live-preview-field>label').css({fontSize: ($('#webform-label-font-size').val() || 14) + 'px', fontWeight: $('#webform-label-weight').val() || 600});
-        $('#webform-live-preview-form .webform-live-preview-actions').css('justify-content', {left:'flex-start',center:'center',right:'flex-end'}[$('#webform-submit-alignment').val()] || 'center');
-        $('#webform-live-preview-form .is-submit').css({background:$('#webform-submit-background').val() || accent,color:$('#webform-submit-text-color').val() || '#fff',fontSize:($('#webform-submit-font-size').val() || 16)+'px',fontWeight:$('#webform-submit-font-weight').val() || 600,borderRadius:($('#webform-button-radius').val() || 7)+'px',padding:($('#webform-submit-padding-y').val() || 12)+'px '+($('#webform-submit-padding-x').val() || 24)+'px',width:$('#webform-submit-alignment').val()==='full'?'100%':'auto'});
+        window.clearTimeout(livePreviewTimer);
+        livePreviewTimer = window.setTimeout(function () {
+            const request = document.getElementById('webform-live-preview-request');
+            if (!request) return;
+            $('#webform-live-preview-title').text($('#webform-name').val() || 'Untitled form');
+            request.elements.form_id.value = $('#webform-id').val() || 0;
+            request.elements.name.value = $('#webform-name').val() || 'Untitled form';
+            request.elements.schema.value = JSON.stringify(schema);
+            request.elements.settings.value = JSON.stringify(collectSettings());
+            request.elements.device.value = livePreviewDevice;
+            $('.webform-live-preview-viewport').addClass('is-loading');
+            request.submit();
+        }, 250);
     }
+    $('#webform-live-preview-frame').on('load', function () {
+        $('.webform-live-preview-viewport').removeClass('is-loading');
+        try {
+            const doc = this.contentDocument;
+            if (!doc) return;
+            const root = doc.querySelector('.webform-public');
+            if (root && livePreviewStage > 0 && root.formorbitGoTo) root.formorbitGoTo(livePreviewStage);
+        } catch (error) { /* Cross-origin home URL: preview still works without jumping. */ }
+    });
 
     let previewTrigger = null;
     $(document).on('click', '.webform-live-preview-trigger', function (event) {
@@ -821,14 +910,12 @@
     $(document).on('keydown', '#webform-live-preview-modal', function (event) {
         if (event.key === 'Escape') $('.webform-live-preview-close').first().trigger('click');
     });
-    $(document).on('click', '[data-live-preview-stage]', function () {
-        livePreviewStage += $(this).data('live-preview-stage') === 'next' ? 1 : -1;
-        renderLivePreview();
-    });
+    $(document).on('click', '.webform-live-preview-reload', function () { renderLivePreview(); });
     $(document).on('click', '[data-live-preview-device]', function () {
-        $('[data-live-preview-device]').removeClass('is-active');
-        $(this).addClass('is-active');
-        $('.webform-live-preview-viewport').attr('class', `webform-live-preview-viewport is-${$(this).data('live-preview-device')}`);
+        $('[data-live-preview-device]').removeClass('is-active').attr('aria-pressed', 'false');
+        $(this).addClass('is-active').attr('aria-pressed', 'true');
+        livePreviewDevice = String($(this).data('live-preview-device'));
+        $('.webform-live-preview-viewport').removeClass('is-desktop is-tablet is-mobile').addClass('is-' + livePreviewDevice);
     });
     $(document).on('change', '#webform-style-preset', function () {
         const palette = (WebformAdmin.stylePalettes || {})[$(this).val()];
@@ -998,7 +1085,9 @@
         if (autosaved) {
             try {
                 const data = JSON.parse(autosaved);
-                if (data && Array.isArray(data.schema) && data.schema.length) {
+                const same = data && JSON.stringify(data.schema) === JSON.stringify(schema) && (!data.name || data.name === $('#webform-name').val());
+                if (same) { $.post(WebformAdmin.ajaxUrl, { action: 'formorbit_discard_autosave', nonce: WebformAdmin.nonce, form_id: $('#webform-id').val() }); }
+                else if (data && Array.isArray(data.schema) && data.schema.length) {
                     offerRestore('Autosave', data.time * 1000, function () { schema = data.schema; if (data.name) $('#webform-name').val(data.name); activeStage = 0; selectedId = null; });
                     return;
                 }
@@ -1007,7 +1096,7 @@
         try {
             const backup = JSON.parse(localStorage.getItem(backupKey()) || 'null');
             const savedAt = Number($('#webform-modified').val() || 0) * 1000;
-            if (backup && Array.isArray(backup.schema) && backup.time > savedAt + 2000 && JSON.stringify(backup.schema) !== JSON.stringify(schema)) {
+            if (backup && Array.isArray(backup.schema) && backup.time > savedAt + 2000 && (JSON.stringify(backup.schema) !== JSON.stringify(schema) || (backup.name && backup.name !== $('#webform-name').val()))) {
                 offerRestore('Browser backup', backup.time, function () { schema = backup.schema; if (backup.name) $('#webform-name').val(backup.name); activeStage = 0; selectedId = null; });
             }
         } catch (error) { /* Ignore. */ }

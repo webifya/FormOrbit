@@ -2,7 +2,7 @@ const fs=require('fs'),path=require('path'),assert=require('assert');
 const deps=(process.env.FORMORBIT_TEST_DEPS || '/private/tmp/formorbit-audit/node_modules') + '/';
 const {JSDOM}=require(deps+'jsdom');
 async function run(base){
- const html=`<!doctype html><html><head></head><body><div class="wrap webform-wrap"><div class="webform-page-head"><h1>FormOrbit editor</h1><button class="button webform-live-preview-trigger">Preview</button><button class="button button-primary" id="webform-save">Save form</button></div><input id="webform-id"><input id="webform-name" value="Customer feedback"><textarea id="webform-schema" hidden></textarea><div class="webform-builder"><main class="webform-canvas-panel"><div id="webform-stage-tabs"></div><div id="webform-canvas"></div></main><aside class="webform-properties"><div class="webform-property-panel is-active" data-panel="field"><div id="webform-field-settings"></div></div></aside></div><button id="webform-open-embed" hidden></button><code id="webform-editor-shortcode"></code><code id="webform-editor-php"></code><input id="webform-submit-label" value="Send feedback"><select id="webform-submit-alignment"><option>center</option><option>full</option></select><textarea id="webform-custom-css"></textarea><input id="formorbit-stage-font-size" value="30"><input id="formorbit-hide-stage-name" type="checkbox"><input id="webform-base-font-size" value="22"><input id="webform-label-font-size" value="18"><input id="webform-line-height" value="1.8"><input id="webform-form-padding" value="32"><input id="webform-form-radius" value="16"><div id="webform-live-preview-modal" hidden aria-hidden="true"><div class="webform-live-preview-dialog" role="dialog"><h2 id="webform-live-preview-title"></h2><button class="webform-live-preview-close">Close</button><div id="webform-live-preview-form"></div></div></div></div></body></html>`;
+ const html=`<!doctype html><html><head></head><body><div class="wrap webform-wrap"><div class="webform-page-head"><h1>FormOrbit editor</h1><button class="button webform-live-preview-trigger">Preview</button><button class="button button-primary" id="webform-save">Save form</button></div><input id="webform-id"><input id="webform-name" value="Customer feedback"><textarea id="webform-schema" hidden></textarea><div class="webform-builder"><main class="webform-canvas-panel"><div id="webform-stage-tabs"></div><div id="webform-canvas"></div></main><aside class="webform-properties"><div class="webform-property-panel is-active" data-panel="field"><div id="webform-field-settings"></div></div></aside></div><button id="webform-open-embed" hidden></button><code id="webform-editor-shortcode"></code><code id="webform-editor-php"></code><input id="webform-submit-label" value="Send feedback"><select id="webform-submit-alignment"><option>center</option><option>full</option></select><textarea id="webform-custom-css"></textarea><input id="formorbit-stage-font-size" value="30"><input id="formorbit-hide-stage-name" type="checkbox"><input id="webform-base-font-size" value="22"><input id="webform-label-font-size" value="18"><input id="webform-line-height" value="1.8"><input id="webform-form-padding" value="32"><input id="webform-form-radius" value="16"><div id="webform-live-preview-modal" hidden aria-hidden="true"><div class="webform-live-preview-dialog" role="dialog"><h2 id="webform-live-preview-title"></h2><button class="webform-live-preview-close">Close</button><iframe name="formorbit-live-preview-frame" id="webform-live-preview-frame"></iframe><form id="webform-live-preview-request" target="formorbit-live-preview-frame" hidden><input name="form_id"><input name="name"><input name="schema"><input name="settings"><input name="device"></form></div></div></div></body></html>`;
  const dom=new JSDOM(html,{runScripts:'outside-only',url:'https://example.test/wp-admin/'}),w=dom.window;
  w.eval(fs.readFileSync(deps+'jquery/dist/jquery.js','utf8'));w.eval(fs.readFileSync(deps+'jquery-ui-dist/jquery-ui.js','utf8'));
  const $=w.jQuery;w.HTMLElement.prototype.scrollIntoView=function(){};w.alert=m=>{throw new Error('Unexpected alert: '+m)};
@@ -14,10 +14,9 @@ async function run(base){
  await new Promise(r=>w.setTimeout(r,30));
  const builder=w.FormOrbitBuilder;
  assert.equal($('.formorbit-stage-fields').length,2);
- let scrolledPage;
- w.HTMLElement.prototype.scrollIntoView=function(){scrolledPage=this.dataset.stage;};
+ const windowScroll=w.scrollY;
  $('.webform-stage-tab[data-stage="1"]').trigger('click');
- assert.equal(scrolledPage,'1','Page tab scrolls to its section');
+ assert.equal(w.scrollY,windowScroll,'Page navigation never scrolls the admin window');
  assert.equal(w.document.activeElement.dataset.stage,'1','Page section receives keyboard focus');
  assert.equal(builder.getSchema()[0].title,'Your details','Custom page title preserved');
  $('.webform-stage-tab[data-stage="0"]').trigger('click');
@@ -29,8 +28,9 @@ async function run(base){
  $('.webform-field-card[data-id=comment]').trigger('click');
  assert($('.formorbit-field-design').length,'Per-field design controls visible');
  $('[data-pro-style=width]').val('50').trigger('change');assert.equal(builder.selectedField().style.width,'50');
- $('.webform-live-preview-trigger').first().trigger('click');assert.equal($('#webform-live-preview-modal').prop('hidden'),false);assert.equal($('#webform-live-preview-modal').parent()[0],w.document.body);assert($('#webform-live-preview-form').text().includes('What can we improve?'));
- assert.equal($('#webform-live-preview-form')[0].style.fontSize,'22px');
+ $('.webform-live-preview-trigger').first().trigger('click');assert.equal($('#webform-live-preview-modal').prop('hidden'),false);assert.equal($('#webform-live-preview-modal').parent()[0],w.document.body);let previewPost=null;w.HTMLFormElement.prototype.submit=function(){previewPost=Object.fromEntries(Array.from(this.elements).map(e=>[e.name,e.value]));};await new Promise(r=>w.setTimeout(r,320));
+ assert(previewPost&&previewPost.schema.includes('What can we improve?'),'Preview renders the unsaved schema on the server');
+ assert.equal(JSON.parse(previewPost.settings).base_font_size,'22','Preview receives unsaved appearance settings');
  $('.webform-live-preview-close').trigger('click');assert.equal($('#webform-live-preview-modal').prop('hidden'),true);
  $('#webform-save').trigger('click');assert.equal($('#webform-editor-shortcode').text(),'[formorbit id="123"]');assert(!$('#webform-open-embed').prop('hidden'));assert.equal(JSON.parse(sent.settings).base_font_size,'22');
  assert.equal(new Set(builder.getSchema().flatMap(s=>s.fields.map(f=>f.id))).size,5,'Unique IDs preserved across stages');
