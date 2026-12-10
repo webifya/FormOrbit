@@ -125,6 +125,10 @@
                         setError(field, 'Select at least one option.');
                     }
                 });
+                stage.querySelectorAll('.webform-phone-number').forEach(function (input) {
+                    const digits = input.value.replace(/\D/g, '');
+                    input.setCustomValidity(input.value.trim() && (digits.length < 6 || digits.length > 15) ? 'Enter a complete phone number.' : '');
+                });
                 stage.querySelectorAll(':invalid').forEach(function (input) {
                     valid = false;
                     const field = input.closest('.webform-field');
@@ -143,14 +147,30 @@
                 const field = event.target.closest && event.target.closest('.webform-field.is-invalid');
                 if (field && (!event.target.checkValidity || event.target.checkValidity())) setError(field, '');
             });
+            function updateSlider(range) {
+                const wrap = range.closest('.webform-slider');
+                const min = Number(range.min || 0), max = Number(range.max || 100), value = Number(range.value);
+                const text = (wrap?.dataset.prefix || '') + String(Math.round(value * 100) / 100) + (wrap?.dataset.suffix || '');
+                const output = (wrap || range.parentElement).querySelector('.webform-slider-value');
+                if (output) output.textContent = text;
+                range.setAttribute('aria-valuetext', text);
+                if (wrap) wrap.style.setProperty('--wf-fill', (max > min ? (value - min) / (max - min) * 100 : 0) + '%');
+            }
+            root.querySelectorAll('.webform-phone-country').forEach(function (select) {
+                const sync = function () {
+                    const label = select.parentElement.querySelector('.webform-phone-cc-label');
+                    const option = select.options[select.selectedIndex];
+                    if (label && option) label.textContent = option.value + ' ' + (option.dataset.prefix || '');
+                };
+                select.addEventListener('change', function () { sync(); const number = select.closest('.webform-phone-control')?.querySelector('.webform-phone-number'); if (number && number.value) number.dispatchEvent(new Event('input', { bubbles: true })); });
+                sync();
+            });
             form.addEventListener('change', applyConditions);
             form.addEventListener('input', function (event) {
-                if (event.target.type === 'range') {
-                    const output = event.target.parentElement.querySelector('.webform-slider-value');
-                    if (output) output.value = event.target.value;
-                }
+                if (event.target.type === 'range') updateSlider(event.target);
                 if (event.target.classList.contains('webform-phone-number')) {
                     const country = event.target.closest('.webform-phone-control')?.querySelector('.webform-phone-country')?.value || event.target.closest('.webform-phone-control')?.dataset.defaultCountry || 'US';
+                    if (/^\s*(\+|00)/.test(event.target.value)) return;
                     const digits = event.target.value.replace(/\D/g, '').slice(0, 15);
                     if (country === 'US' || country === 'CA') {
                         event.target.value = digits.length > 6 ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 10)}` : (digits.length > 3 ? `(${digits.slice(0, 3)}) ${digits.slice(3)}` : digits);

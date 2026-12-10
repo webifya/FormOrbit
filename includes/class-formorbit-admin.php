@@ -558,6 +558,16 @@ class Webform_Admin {
                     'min' => floatval($field['min'] ?? 0),
                     'max' => floatval($field['max'] ?? 100),
                     'step' => max(0.01, floatval($field['step'] ?? 1)),
+                    'slider_default' => isset($field['slider_default']) && $field['slider_default'] !== '' && is_numeric($field['slider_default']) ? floatval($field['slider_default']) : '',
+                    'slider_prefix' => substr(sanitize_text_field($field['slider_prefix'] ?? ''), 0, 12),
+                    'slider_suffix' => substr(sanitize_text_field($field['slider_suffix'] ?? ''), 0, 12),
+                    'slider_show_bounds' => !isset($field['slider_show_bounds']) || !empty($field['slider_show_bounds']),
+                    'rating_max' => min(10, max(3, absint($field['rating_max'] ?? 5))),
+                    'rating_icon' => in_array(($field['rating_icon'] = $field['rating_icon'] ?? 'star'), array('star', 'heart', 'circle', 'number'), true) ? $field['rating_icon'] : 'star',
+                    'rating_size' => in_array(($field['rating_size'] = $field['rating_size'] ?? 'md'), array('sm', 'md', 'lg', 'xl'), true) ? $field['rating_size'] : 'md',
+                    'rating_color' => sanitize_hex_color($field['rating_color'] ?? '') ?: '',
+                    'rating_low_label' => substr(sanitize_text_field($field['rating_low_label'] ?? ''), 0, 60),
+                    'rating_high_label' => substr(sanitize_text_field($field['rating_high_label'] ?? ''), 0, 60),
                     'condition' => formorbit_sanitize_condition($field['condition'] ?? array(), $allowed_operators),
                 );
                 $clean_stage['fields'][] = apply_filters('webform_sanitize_field', $clean_field, $field);

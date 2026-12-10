@@ -315,11 +315,11 @@ class Webform_Public {
                 <label for="<?php echo esc_attr($id); ?>"<?php echo $label_class; ?>><?php echo $label_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php if ($required) : ?> <span aria-hidden="true">*</span><?php endif; ?></label>
                 <div class="webform-phone-control" data-default-country="<?php echo esc_attr($default_country); ?>">
                     <?php if (($field['phone_country_selector'] ?? true) !== false) : ?>
-                        <select name="<?php echo esc_attr($name . '[country]'); ?>" class="webform-phone-country" aria-label="<?php esc_attr_e('Country calling code', 'formorbit'); ?>">
+                        <span class="webform-phone-cc"><span class="webform-phone-cc-label" aria-hidden="true"><?php echo esc_html($default_country . ' ' . $countries[$default_country]); ?></span><select name="<?php echo esc_attr($name . '[country]'); ?>" class="webform-phone-country" aria-label="<?php esc_attr_e('Country calling code', 'formorbit'); ?>">
                             <?php foreach ($countries as $code => $country) : ?>
                                 <option value="<?php echo esc_attr($code); ?>" data-prefix="<?php echo esc_attr($country); ?>" <?php selected($default_country, $code); ?>><?php echo esc_html($code . ' ' . $country); ?></option>
                             <?php endforeach; ?>
-                        </select>
+                        </select></span>
                     <?php else : ?>
                         <input type="hidden" name="<?php echo esc_attr($name . '[country]'); ?>" value="<?php echo esc_attr($default_country); ?>">
                     <?php endif; ?>
@@ -352,8 +352,23 @@ class Webform_Public {
             return;
         }
         if ($field['type'] === 'rating') {
+            $rating_max = min(10, max(3, absint($field['rating_max'] ?? 5)));
+            $rating_icon = in_array(($field['rating_icon'] = $field['rating_icon'] ?? 'star'), array('star', 'heart', 'circle', 'number'), true) ? $field['rating_icon'] : 'star';
+            $rating_size = in_array(($field['rating_size'] = $field['rating_size'] ?? 'md'), array('sm', 'md', 'lg', 'xl'), true) ? $field['rating_size'] : 'md';
+            $rating_color = sanitize_hex_color($field['rating_color'] ?? '') ?: '';
+            $paths = array(
+                'star' => 'M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9z',
+                'heart' => 'M12 21s-7.5-4.6-9.6-9.4C.9 8.1 3 4.5 6.6 4.5c2.1 0 3.6 1.2 4.4 2.6.8-1.4 2.3-2.6 4.4-2.6 3.6 0 5.7 3.6 4.2 7.1C19.5 16.4 12 21 12 21z',
+                'circle' => 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z',
+            );
             ?>
-            <fieldset class="webform-field webform-field-rating <?php echo esc_attr($field_class); ?>"<?php echo $condition_attr; ?>><legend<?php echo $label_class; ?>><?php echo $label_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php if ($required) : ?> <span aria-hidden="true">*</span><?php endif; ?></legend><div class="webform-rating"><?php for ($rating = 5; $rating >= 1; $rating--) : ?><input id="<?php echo esc_attr($id . '-' . $rating); ?>" type="radio" name="<?php echo esc_attr($name); ?>" value="<?php echo esc_attr($rating); ?>" <?php echo $required && $rating === 1 ? 'required' : ''; ?>><label for="<?php echo esc_attr($id . '-' . $rating); ?>" aria-label="<?php echo esc_attr(sprintf(__('%d stars', 'formorbit'), $rating)); ?>">★</label><?php endfor; ?></div><span class="webform-error" id="<?php echo esc_attr($describedby); ?>"></span></fieldset>
+            <fieldset class="webform-field webform-field-rating <?php echo esc_attr($field_class); ?>"<?php echo $condition_attr; ?>><legend<?php echo $label_class; ?>><?php echo $label_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php if ($required) : ?> <span aria-hidden="true">*</span><?php endif; ?></legend>
+                <div class="webform-rating-wrap"><div class="webform-rating webform-rating-<?php echo esc_attr($rating_icon . ' webform-rating-' . $rating_size); ?>"<?php echo $rating_color ? ' style="--wf-rating-color:' . esc_attr($rating_color) . '"' : ''; ?>>
+                    <?php for ($rating = 1; $rating <= $rating_max; $rating++) : ?><input id="<?php echo esc_attr($id . '-' . $rating); ?>" type="radio" name="<?php echo esc_attr($name); ?>" value="<?php echo esc_attr($rating); ?>" aria-describedby="<?php echo esc_attr($describedby); ?>"<?php echo $required && $rating === 1 ? ' required' : ''; ?>><label for="<?php echo esc_attr($id . '-' . $rating); ?>" title="<?php echo esc_attr(sprintf(__('%1$d of %2$d', 'formorbit'), $rating, $rating_max)); ?>"><span class="screen-reader-text"><?php echo esc_html(sprintf(__('%1$d of %2$d', 'formorbit'), $rating, $rating_max)); ?></span><?php if ($rating_icon === 'number') : ?><span class="webform-rating-number" aria-hidden="true"><?php echo esc_html($rating); ?></span><?php else : ?><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="<?php echo esc_attr($paths[$rating_icon]); ?>"/></svg><?php endif; ?></label><?php endfor; ?>
+                </div>
+                <?php if (!empty($field['rating_low_label']) || !empty($field['rating_high_label'])) : ?><div class="webform-rating-scale" aria-hidden="true"><span><?php echo esc_html($field['rating_low_label'] ?? ''); ?></span><span><?php echo esc_html($field['rating_high_label'] ?? ''); ?></span></div><?php endif; ?></div>
+                <span class="webform-error" id="<?php echo esc_attr($describedby); ?>"></span>
+            </fieldset>
             <?php
             return;
         }
@@ -368,7 +383,20 @@ class Webform_Public {
                 <input type="file" id="<?php echo esc_attr($id); ?>" name="<?php echo esc_attr($name); ?>" accept="<?php echo esc_attr(implode(',', array_map(function ($ext) { return '.' . trim($ext); }, explode(',', $field['allowed_extensions'])))); ?>" aria-describedby="<?php echo esc_attr($describedby); ?>"<?php echo $required; ?>>
                 <small><?php echo esc_html(sprintf(__('Allowed: %1$s. Maximum: %2$d MB.', 'formorbit'), $field['allowed_extensions'], $field['max_size'])); ?></small>
             <?php elseif ($field['type'] === 'slider') : ?>
-                <input type="range" id="<?php echo esc_attr($id); ?>" name="<?php echo esc_attr($name); ?>" min="<?php echo esc_attr($field['min']); ?>" max="<?php echo esc_attr($field['max']); ?>" step="<?php echo esc_attr($field['step']); ?>" value="<?php echo esc_attr($field['min']); ?>"<?php echo $required; ?>><output class="webform-slider-value"><?php echo esc_html($field['min']); ?></output>
+                <?php
+                $slider_min = (float) $field['min'];
+                $slider_max = max($slider_min + 0.01, (float) $field['max']);
+                $slider_value = isset($field['slider_default']) && $field['slider_default'] !== '' ? min($slider_max, max($slider_min, (float) $field['slider_default'])) : $slider_min;
+                $slider_prefix = (string) ($field['slider_prefix'] ?? '');
+                $slider_suffix = (string) ($field['slider_suffix'] ?? '');
+                $slider_fill = round(($slider_value - $slider_min) / ($slider_max - $slider_min) * 100, 2);
+                $slider_format = function ($number) { return rtrim(rtrim(number_format((float) $number, 2, '.', ''), '0'), '.'); };
+                ?>
+                <div class="webform-slider" data-prefix="<?php echo esc_attr($slider_prefix); ?>" data-suffix="<?php echo esc_attr($slider_suffix); ?>" style="--wf-fill:<?php echo esc_attr($slider_fill); ?>%">
+                    <output class="webform-slider-value" for="<?php echo esc_attr($id); ?>" aria-hidden="true"><?php echo esc_html($slider_prefix . $slider_format($slider_value) . $slider_suffix); ?></output>
+                    <input type="range" id="<?php echo esc_attr($id); ?>" name="<?php echo esc_attr($name); ?>" min="<?php echo esc_attr($slider_min); ?>" max="<?php echo esc_attr($slider_max); ?>" step="<?php echo esc_attr($field['step']); ?>" value="<?php echo esc_attr($slider_value); ?>" aria-valuetext="<?php echo esc_attr($slider_prefix . $slider_format($slider_value) . $slider_suffix); ?>" aria-describedby="<?php echo esc_attr($describedby); ?>"<?php echo $required; ?>>
+                    <?php if (($field['slider_show_bounds'] ?? true) !== false) : ?><div class="webform-slider-bounds" aria-hidden="true"><span><?php echo esc_html($slider_prefix . $slider_format($slider_min) . $slider_suffix); ?></span><span><?php echo esc_html($slider_prefix . $slider_format($slider_max) . $slider_suffix); ?></span></div><?php endif; ?>
+                </div>
             <?php else : ?>
                 <?php $type = in_array($field['type'], array('email', 'number', 'date', 'time', 'url'), true) ? $field['type'] : ($field['type'] === 'phone' ? 'tel' : 'text'); ?>
                 <?php $date_bounds = $type === 'date' ? $this->date_bounds($field) : array('', ''); ?>
@@ -465,10 +493,18 @@ class Webform_Public {
                 if ($field['type'] === 'phone' && is_array($value)) {
                     $country_codes = array_map(function ($prefix) { return ltrim($prefix, '+'); }, formorbit_phone_countries());
                     $country = strtoupper(sanitize_key($value['country'] ?? ($field['phone_country'] ?? 'US')));
-                    $digits = preg_replace('/\D+/', '', (string) ($value['number'] ?? ''));
+                    $raw_number = trim((string) ($value['number'] ?? ''));
+                    $digits = preg_replace('/\D+/', '', $raw_number);
                     $code = $country_codes[$country] ?? '1';
-                    $digits = ltrim($digits, '0');
-                    $value = $digits ? '+' . $code . $digits : '';
+                    if (strpos($raw_number, '+') === 0 || strpos($digits, '00') === 0) {
+                        // Visitor typed a full international number: keep their own calling code.
+                        $digits = ltrim(strpos($raw_number, '+') === 0 ? $digits : substr($digits, 2), '0');
+                        $value = $digits ? '+' . $digits : '';
+                    } else {
+                        $digits = ltrim($digits, '0');
+                        if ($digits && strpos($digits, $code) === 0 && strlen($digits) > 10) $digits = substr($digits, strlen($code));
+                        $value = $digits ? '+' . $code . $digits : '';
+                    }
                 }
                 $value = is_array($value) ? array_slice(array_map('sanitize_text_field', $value), 0, 100) : substr(sanitize_textarea_field($value), 0, 10000);
                 $date_error = $field['type'] === 'date' ? $this->date_validation_error($field, $value) : '';
@@ -490,7 +526,7 @@ class Webform_Public {
                     $errors[$field['id']] = __('Select valid options.', 'formorbit');
                 } elseif ($field['type'] === 'captcha' && !$this->valid_captcha($field['id'], $value)) {
                     $errors[$field['id']] = __('The security answer is incorrect.', 'formorbit');
-                } elseif ($field['type'] === 'rating' && $value && (!is_numeric($value) || $value < 1 || $value > 5)) {
+                } elseif ($field['type'] === 'rating' && $value && (!is_numeric($value) || $value < 1 || $value > min(10, max(3, absint($field['rating_max'] ?? 5))))) {
                     $errors[$field['id']] = __('Select a valid rating.', 'formorbit');
                 }
                 $custom_error = apply_filters('webform_validate_field', '', $value, $field, $form_id, $posted);

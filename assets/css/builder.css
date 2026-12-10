@@ -347,3 +347,14 @@ html:has(body.fo-builder-screen), body.fo-builder-screen { overflow: clip !impor
 .webform-live-preview-viewport.is-loading .webform-live-preview-loading{display:block}
 @keyframes fo-spin{to{transform:rotate(360deg)}}
 .webform-live-preview-devices button[aria-pressed="true"]{background:#efeafd;color:#4c2fb4}
+
+/* 7.1 field previews on the canvas */
+.fo-prop-grid{display:grid;gap:10px 12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.fo-prop-grid input[type=color]{height:36px;padding:2px;width:100%}
+.webform-preview-rating{display:inline-flex;gap:3px;font-size:22px;letter-spacing:0;line-height:1}
+.webform-preview-rating.is-sm{font-size:16px}.webform-preview-rating.is-lg{font-size:28px}.webform-preview-rating.is-xl{font-size:34px}
+.webform-preview-rating.is-number b{border:1px solid #dcdfe4;border-radius:6px;color:#3c434a;font-size:12px;font-weight:600;min-width:26px;padding:6px 0;text-align:center}
+.webform-preview-slider{--fill:0%;display:grid;gap:6px;width:100%}
+.webform-preview-slider em{background:#efeafd;border-radius:999px;color:#5b3fc4;font-size:12px;font-style:normal;font-weight:700;justify-self:start;padding:2px 10px}
+.webform-preview-slider i{background:linear-gradient(to right,#6c4bd4 0 var(--fill),#e2e4e8 var(--fill));border-radius:999px;display:block;height:6px;position:relative}
+.webform-preview-slider i::after{background:#fff;border:2px solid #6c4bd4;border-radius:50%;content:"";height:14px;left:calc(var(--fill) - 8px);position:absolute;top:-6px;width:14px}

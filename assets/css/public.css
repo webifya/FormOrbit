@@ -615,3 +615,64 @@
 .webform-public .webform-actions .webform-prev + .webform-next,.webform-public .webform-actions .webform-prev + .webform-submit{margin-left:0}
 @media (max-width:480px){.webform-public .webform-actions{gap:10px}.webform-public .webform-actions .webform-prev{flex:0 0 auto}}
 .webform-public.is-preview .formorbit-admin-edit{display:none}
+
+/* 7.1 field design ------------------------------------------------------- */
+.webform-public .screen-reader-text{border:0;clip:rect(1px,1px,1px,1px);clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute!important;width:1px;word-wrap:normal!important}
+/* One type scale for every control, so themes cannot shrink some inputs and not others. */
+.webform-public :is(input,select,textarea,button){font-family:var(--wf-font,inherit)}
+.webform-public .webform-field :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea){font-size:1em;line-height:1.4}
+.webform-public .webform-field{font-size:var(--wf-font-size,16px)}
+.webform-public .webform-field > label,.webform-public .webform-field > legend{font-size:var(--wf-label-size,14px)}
+.webform-public .webform-choices label,.webform-public .webform-field-consent > label{font-size:1em;line-height:1.45}
+.webform-public textarea{min-height:6.5em;resize:vertical;width:100%}
+/* Choices */
+.webform-public .webform-choices{display:grid;gap:8px}
+.webform-public .webform-choices label{align-items:center;border:1px solid var(--wf-border,#dfe1e6);border-radius:var(--wf-field-radius,8px);background:var(--wf-field-bg,#fff);cursor:pointer;display:flex;gap:10px;margin:0;padding:10px 12px;transition:border-color .15s,background-color .15s,box-shadow .15s}
+.webform-public .webform-choices label:hover{border-color:color-mix(in srgb,var(--wf-accent) 55%,var(--wf-border,#dfe1e6))}
+.webform-public .webform-choices label:has(input:checked){border-color:var(--wf-accent);background:color-mix(in srgb,var(--wf-accent) 7%,var(--wf-field-bg,#fff));box-shadow:0 0 0 1px var(--wf-accent) inset}
+.webform-public .webform-choices input,.webform-public .webform-field-consent input{flex:0 0 auto;height:1.15em;margin:0;width:1.15em}
+.webform-public.webform-layout-underline .webform-choices label{border-width:0 0 1px;border-radius:0;background:transparent;padding-left:0}
+/* File upload */
+.webform-public input[type=file]{cursor:pointer;font-size:.92em;padding:8px}
+.webform-public input[type=file]::file-selector-button{background:color-mix(in srgb,var(--wf-accent) 10%,var(--wf-field-bg,#fff));border:1px solid color-mix(in srgb,var(--wf-accent) 35%,transparent);border-radius:calc(var(--wf-field-radius,8px) - 2px);color:var(--wf-accent);cursor:pointer;font:inherit;font-weight:600;margin-right:12px;padding:7px 14px}
+/* Rating */
+.webform-public .webform-rating{display:inline-flex;flex-direction:row;gap:4px;--wf-rating-size:34px;--wf-rating-color:#f5a524}
+.webform-public .webform-rating-sm{--wf-rating-size:24px}.webform-public .webform-rating-lg{--wf-rating-size:44px}.webform-public .webform-rating-xl{--wf-rating-size:56px}
+.webform-public .webform-rating input{height:1px;margin:0;opacity:0;position:absolute;width:1px}
+.webform-public .webform-rating label{border-radius:8px;color:color-mix(in srgb,var(--wf-text,#1d2327) 18%,transparent);cursor:pointer;display:grid;font-size:inherit;line-height:1;padding:2px;place-items:center;transition:transform .12s ease,color .12s ease}
+.webform-public .webform-rating svg{display:block;fill:currentColor;height:var(--wf-rating-size);width:var(--wf-rating-size)}
+.webform-public .webform-rating label:hover{transform:scale(1.08)}
+/* Fill the chosen icon and every icon before it; hovering previews the same. */
+.webform-public .webform-rating input:checked + label,.webform-public .webform-rating label:has(~ input:checked){color:var(--wf-rating-color)}
+.webform-public .webform-rating:hover label{color:var(--wf-rating-color)}
+.webform-public .webform-rating:hover label:hover ~ label{color:color-mix(in srgb,var(--wf-text,#1d2327) 18%,transparent)}
+.webform-public .webform-rating input:focus-visible + label{outline:2px solid var(--wf-accent);outline-offset:2px}
+.webform-public .webform-rating-number label{border:1px solid var(--wf-border,#dfe1e6);background:var(--wf-field-bg,#fff);color:var(--wf-text,#1d2327);font-size:calc(var(--wf-rating-size) * .42);font-weight:600;height:var(--wf-rating-size);min-width:var(--wf-rating-size)}
+.webform-public .webform-rating-number label,.webform-public .webform-rating-number:hover label,.webform-public .webform-rating-number label:has(~ input:checked){color:var(--wf-text,#1d2327)}
+.webform-public .webform-rating-number label:hover,.webform-public .webform-rating-number label:has(~ input:checked){border-color:var(--wf-rating-color)}
+.webform-public .webform-rating-number input:checked + label{background:var(--wf-rating-color);border-color:var(--wf-rating-color);color:#fff}
+.webform-public .webform-rating-scale{display:flex;font-size:.8em;justify-content:space-between;margin-top:6px;max-width:calc((var(--wf-rating-size) + 8px) * 10);opacity:.7}
+.webform-public .webform-rating-wrap{display:inline-grid;max-width:100%}
+.webform-public .webform-rating-wrap .webform-rating-scale{max-width:none}
+.webform-public .webform-rating{flex-wrap:wrap;justify-content:flex-start}
+@media (prefers-reduced-motion:reduce){.webform-public .webform-rating label{transition:none}.webform-public .webform-rating label:hover{transform:none}}
+/* Slider */
+.webform-public .webform-slider{--wf-fill:0%;display:grid;gap:8px;padding-top:2px;width:100%}
+.webform-public .webform-slider-value{background:color-mix(in srgb,var(--wf-accent) 10%,transparent);border-radius:999px;color:var(--wf-accent);font-size:.92em;font-variant-numeric:tabular-nums;font-weight:700;justify-self:start;margin:0;padding:3px 12px}
+.webform-public .webform-slider input[type=range]{-webkit-appearance:none;appearance:none;background:linear-gradient(to right,var(--wf-accent) 0 var(--wf-fill),color-mix(in srgb,var(--wf-text,#1d2327) 14%,transparent) var(--wf-fill) 100%);border:0;border-radius:999px;cursor:pointer;height:6px;margin:10px 0;padding:0;width:100%}
+.webform-public .webform-slider input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;background:#fff;border:2px solid var(--wf-accent);border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.2);height:22px;width:22px}
+.webform-public .webform-slider input[type=range]::-moz-range-thumb{background:#fff;border:2px solid var(--wf-accent);border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.2);height:18px;width:18px}
+.webform-public .webform-slider input[type=range]:focus-visible{outline:2px solid var(--wf-accent);outline-offset:6px}
+.webform-public .webform-slider-bounds{display:flex;font-size:.8em;justify-content:space-between;opacity:.65}
+/* Phone */
+.webform-public .webform-phone-cc{flex:0 0 auto;min-width:92px;position:relative}
+.webform-public .webform-phone-cc-label{align-items:center;background:var(--wf-field-bg,#fff);border:1px solid var(--wf-border,#dfe1e6);border-radius:var(--wf-field-radius,8px);box-sizing:border-box;color:var(--wf-text,#1d2327);display:flex;gap:6px;height:100%;padding:0 28px 0 12px;white-space:nowrap}
+.webform-public .webform-phone-cc-label::after{border:solid currentColor;border-width:0 1.5px 1.5px 0;content:"";height:6px;opacity:.6;position:absolute;right:12px;top:calc(50% - 5px);transform:rotate(45deg);width:6px}
+.webform-public .webform-phone-cc select.webform-phone-country{cursor:pointer;height:100%;inset:0;margin:0;opacity:0;position:absolute;width:100%}
+.webform-public .webform-phone-cc:focus-within .webform-phone-cc-label{border-color:var(--wf-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--wf-accent) 18%,transparent)}
+.webform-public .webform-phone-control .webform-phone-prefix{color:var(--wf-text,#1d2327)}
+@media(max-width:420px){.webform-public .webform-phone-control{flex-wrap:nowrap}.webform-public .webform-phone-cc{min-width:84px}}
+/* Single-input name formats behave like any other input at their chosen width. */
+.webform-public .webform-name-fields-1 label > span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(1px,1px,1px,1px)}
+.webform-public .webform-name-fields input{width:100%;box-sizing:border-box}
+.webform-public fieldset.webform-field{min-width:0}
